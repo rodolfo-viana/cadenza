@@ -6,6 +6,7 @@
 //! navigation to `https://cadenza.invalid/...`, which the window's
 //! navigation handler intercepts (and cancels).
 
+use base64::Engine;
 use tauri::Url;
 
 pub const PICK_HOST: &str = "cadenza.invalid";
@@ -30,6 +31,7 @@ pub fn bar_script(provider: &str, tr: &dyn Fn(&str) -> String) -> String {
     // JSON string literals: translations may contain quotes.
     let js = |s: &str| serde_json::to_string(&tr(s)).unwrap_or_else(|_| "\"\"".into());
     let (label, hint, cancel_label) = (js(label), js(hint), js("Cancel"));
+    let icon = base64::engine::general_purpose::STANDARD.encode(include_bytes!("../icons/icon2.png"));
     format!(
         r#"(function () {{
   if (window.top !== window) return;
@@ -46,7 +48,7 @@ pub fn bar_script(provider: &str, tr: &dyn Fn(&str) -> String) -> String {
     var style = document.createElement('style');
     style.textContent =
       '.bar{{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(20,20,26,.94);color:#eee;font:500 13px/1.2 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45);}}' +
-      '.logo{{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#7c6cff,#e2489f);}}' +
+      '.logo{{width:22px;height:22px;flex:none;}}' +
       'button{{font:600 13px system-ui,sans-serif;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;}}' +
       '.ins{{background:#7c6cff;color:#fff;}} .ins:disabled{{background:#3f3f46;color:#9ca3af;cursor:default;}}' +
       '.cancel{{background:transparent;color:#ccc;}} .cancel:hover{{background:rgba(255,255,255,.08);}}' +
@@ -54,8 +56,10 @@ pub fn bar_script(provider: &str, tr: &dyn Fn(&str) -> String) -> String {
     root.appendChild(style);
     var bar = document.createElement('div');
     bar.className = 'bar';
-    var logo = document.createElement('span');
+    var logo = document.createElement('img');
     logo.className = 'logo';
+    logo.alt = '';
+    logo.src = 'data:image/png;base64,{icon}';
     var name = document.createElement('b');
     name.textContent = 'Cadenza';
     hintEl = document.createElement('span');

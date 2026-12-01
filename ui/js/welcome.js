@@ -10,17 +10,7 @@ import { cls, timeAgo } from './util.js';
 import { t, tn } from './i18n.js';
 
 export function Logo({ size = 40 }) {
-  return html`<svg class="logo" width=${size} height=${size} viewBox="0 0 64 64" aria-hidden="true">
-    <defs>
-      <linearGradient id="czg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#7c6cff" />
-        <stop offset="1" stop-color="#e2489f" />
-      </linearGradient>
-    </defs>
-    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#czg)" />
-    <path d="M42.5 21.5a15 15 0 1 0 0 21" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" />
-    <circle cx="44.5" cy="19.5" r="4.6" fill="#fff" />
-  </svg>`;
+  return html`<img class="logo" src=${new URL('../cadenza.png', import.meta.url).href} width=${size} height=${size} alt="" draggable="false" />`;
 }
 
 const ASPECTS = [

@@ -1,39 +1,30 @@
 #!/usr/bin/env python3
-"""Builds the app icons in src-tauri/icons from the logo in src-tauri/icons/source.
+"""Build the desktop and UI icons from src-tauri/icons/icon2.png.
 
     python3 tools/gen_app_icons.py
 
-Needs Inkscape (renders the SVG) and Node (runs the Tauri CLI's `icon`
-command).
+Requires Node.js to run the Tauri CLI's `icon` command.
 """
 
-import pathlib
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "src-tauri/icons"
+SOURCE = ICONS / "icon2.png"
 TAURI_ICON = ["npx", "--yes", "@tauri-apps/cli@2.12.1", "icon"]
-
-# Icons the installers use ("bundle.icon" in tauri.conf.json), by source.
-FILES = {
-    "cadenza": ["32x32.png", "128x128.png", "128x128@2x.png", "icon.png", "icon.ico"],
-}
+BUNDLE_ICONS = ("32x32.png", "128x128.png", "128x128@2x.png", "icon.png", "icon.ico")
 
 
 def main() -> None:
+    """Refresh the bundle icons and the copy served by the frontend."""
     with tempfile.TemporaryDirectory() as tmp:
-        tmp = pathlib.Path(tmp)
-        for name, files in FILES.items():
-            png = tmp / f"{name}.png"
-            svg = ICONS / "source" / f"{name}.svg"
-            subprocess.run(["inkscape", str(svg), "-o", str(png), "-w", "1024", "-h", "1024"], check=True, capture_output=True)
-            out = tmp / name
-            subprocess.run([*TAURI_ICON, str(png), "-o", str(out)], check=True, capture_output=True)
-            for f in files:
-                shutil.copyfile(out / f, ICONS / f)
-                print(f"{f} <- {svg.name}")
+        subprocess.run([*TAURI_ICON, str(SOURCE), "-o", tmp], check=True, stdout=subprocess.DEVNULL)
+        for name in BUNDLE_ICONS:
+            shutil.copyfile(Path(tmp) / name, ICONS / name)
+    shutil.copyfile(SOURCE, ROOT / "ui/cadenza.png")
 
 
 if __name__ == "__main__":
