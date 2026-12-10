@@ -2,6 +2,24 @@
 
 Notable changes to Cadenza. Each version's section is also shown on its GitHub release page.
 
+## 0.3.7 — 2026-12-10
+
+Cadenza 0.3.7 fixes the inspector's Document tab, which stopped the editor window from updating in 0.3.6, and has a new app icon.
+
+### Fixes
+
+- Opening the inspector's Document tab no longer stops the window from updating. In 0.3.6 the tab failed to open and the window kept showing stale content: later edits were applied without being drawn, and dialogs such as the unsaved changes prompt did not appear.
+- The Document tab's PowerPoint import details button reopens the conversion report of an imported presentation.
+
+### Changes
+
+- New app icon, also shown on the welcome screen and in the media browser's bar.
+- Update the Rust dependencies roxmltree, zip and ureq.
+
+### Verification
+
+- Add browser regression tests that render every inspector tab and reopen the import report from the Document tab. Both fixes were checked in the native Linux application.
+
 ## 0.3.6 — 2026-11-17
 
 Cadenza 0.3.6 adds PowerPoint import/export and new editing tools for text, images, diagrams and equations, with fixes verified in the native Linux and Windows applications.
