@@ -2,7 +2,7 @@
 
 import { html } from './lib.js';
 import { Icon } from './icons.js';
-import { state, set, apply, useStore, currentSlide, selectedElements, updateSlides, updateDeck, deck, themeInfo } from './store.js';
+import { state, set, apply, useStore, currentSlide, selectedElements, updateSlides, updateDeck, deck, themeInfo, openModal } from './store.js';
 import { Section, Row, Hint, NumberField, Slider, Select, Segmented, Toggle, TextField, ColorField, FontField } from './controls.js';
 import { TextPanel, BoxPanel, ShapePanel, ImagePanel, VideoPanel, CameraPanel, EmbedPanel, CodePanel, TablePanel, ChartPanel, ArrangePanel, LinkPanel, slideTitle } from './panels.js';
 import * as A from './actions.js';
@@ -10,7 +10,7 @@ import { Button } from './ui.js';
 import { cardFromDef, openThemeBuilder, applyCustomTheme, importTheme, themeMenu } from './themebuilder.js';
 import { cls } from './util.js';
 import { t, tn, N_ } from './i18n.js';
-import { AnimatePanel } from './animation-panel.js';
+import { AnimatePanel, TRANSITIONS } from './animation-panel.js';
 import { elementName } from './element-label.js';
 import { MathPanel } from './math-panel.js';
 import { DiagramPanel } from './diagram-panel.js';

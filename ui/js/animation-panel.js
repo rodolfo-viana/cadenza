@@ -49,7 +49,8 @@ const BUILD_OUT = [
   { value: 'semi-fade-out', label: N_('Dim') },
 ];
 
-const TRANSITIONS = [
+// The Document tab offers the same list for the presentation default.
+export const TRANSITIONS = [
   { value: '', label: N_('Presentation default') },
   { value: 'none', label: N_('None') },
   { value: 'fade', label: N_('Dissolve (fade)') },

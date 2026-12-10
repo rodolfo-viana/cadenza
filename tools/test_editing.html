@@ -227,6 +227,38 @@ await test('real DOM: editing table CSV preserves unchanged formatting and origi
     equal(backend.deck.slides[0].elements[0].dataSource,source);
   } finally {L.render(null,host);host.remove();S.closeModal();}
 });
+// A new presentation as Rust serializes it, shown in the inspector with the app information it reads.
+const withInspector=async(deck,run)=>{
+  const L=await import('../ui/js/lib.js'), {Inspector}=await import('../ui/js/inspector.js');
+  const background={kind:'theme',color:'#1e293b',gradient:{kind:'linear',angle:135,from:'#4f46e5',to:'#0ea5e9'},image:'',opacity:1,position:'center',repeat:false,size:'cover',video:'',videoLoop:true,videoMuted:true};
+  const settings={autoAnimateDuration:1,autoAnimateEasing:'ease',autoSlide:0,backgroundTransition:'fade',codeTheme:'monokai',controls:true,fragmentInUrl:true,keyboard:true,loop:false,navigationMode:'default',overview:true,progress:true,slideNumber:false,touch:true,transition:'none',transitionSpeed:'default',view:''};
+  const theme=(id,group)=>({id,name:id,group,dark:true,css:`themes/${id}.css`,previewBg:'#111827',headingColor:'#ffffff',textColor:'#cbd5e1',headingFont:'Inter',bodyFont:'Inter',accent:'#818cf8',onAccent:'#ffffff',surface:'rgba(148,163,184,0.12)',palette:['#818cf8','#22d3ee','#f472b6','#fbbf24','#34d399','#a78bfa']});
+  backend={docId:'inspector-test',revision:1,path:null,dirty:false,full:true,themeHref:'',deckCss:'',slides:{},outcome:{},
+    deck:{formatVersion:1,title:'Inspector test',author:'',theme:'cadenza-midnight',customTheme:null,customCss:'',headingFont:'',bodyFont:'',webFonts:[],guides:{x:[],y:[]},width:1280,height:720,settings,
+      slides:[{id:'s1',layout:'blank',nested:false,hidden:false,notes:'',transition:'',transitionSpeed:'',autoAnimate:false,autoSlide:0,background,elements:[]}],...deck}};
+  const info=S.state.info;
+  S.set({info:{themes:[theme('cadenza-midnight','Cadenza'),theme('black','reveal.js')],userThemes:[],layouts:[],shapes:[],charts:[]}});
+  S.openView(structuredClone(backend));
+  const host=document.createElement('div');document.getElementById('fixture').append(host);
+  // A fresh render per tab: a component that throws is reported here, not in a later update.
+  const show=(tab)=>{L.render(null,host);S.set({tab});L.render(L.html`<${Inspector} />`,host);return host;};
+  try { await run(show); } finally {L.render(null,host);host.remove();S.closeModal();S.set({tab:'format',info});}
+};
+await test('real DOM: every inspector tab renders',()=>withInspector({},(show)=>{
+  for (const tab of ['format','animate','document']) assert(show(tab).querySelector('.inspector-body')?.childElementCount>0,`The ${tab} tab is empty`);
+}));
+await test('real DOM: the Document tab reopens the PowerPoint import report',()=>{
+  const issue={code:'embedded-preview',severity:'warning',slide:1,element:'e1',feature:'embedded object',disposition:'rasterized',message:"The embedded object's supplied picture preview was retained; the object itself is not editable."};
+  return withInspector({importIssues:[issue]},(show)=>{
+    const button=[...show('document').querySelectorAll('button')].find((b)=>b.textContent.trim()==='PowerPoint import details');
+    assert(button,'The import details button is missing');
+    // An error in a click handler goes to the window, not to the caller of click().
+    let thrown=null; const onError=(e)=>{thrown=e.error||e.message;e.preventDefault();};
+    addEventListener('error',onError); try { button.click(); } finally { removeEventListener('error',onError); }
+    assert(!thrown,`The button failed: ${thrown}`);
+    equal(S.state.modal,{type:'pptxImportReport',props:{issues:[issue]}});
+  });
+});
 } catch(e) { failed++; lines.push(e.stack); }
 document.getElementById('result').textContent=`${passed} passed; ${failed} failed\n`+lines.join('\n');
 document.body.dataset.result=failed?'fail':'pass';
