@@ -16,6 +16,10 @@ Cadenza 0.3.7 fixes the inspector's Document tab, which stopped the editor windo
 - New app icon, also shown on the welcome screen and in the media browser's bar.
 - Update the Rust dependencies roxmltree, zip and ureq.
 
+### Security
+
+- Update the cookie crate to 0.18.3 for [GHSA-8wcq-xq25-7fhm](https://github.com/advisories/GHSA-8wcq-xq25-7fhm), in which private cookie nonces can repeat in processes that fork. Cadenza was not exposed: it builds the crate without private cookies.
+
 ### Verification
 
 - Add browser regression tests that render every inspector tab and reopen the import report from the Document tab. Both fixes were checked in the native Linux application.
