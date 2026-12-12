@@ -77,7 +77,7 @@ Cadenza 0.3.6 adds PowerPoint import/export and new editing tools for text, imag
 
 ### Security
 
-- Update Rust dependencies and the KaTeX/Mermaid distributions for known security advisories, including their bundled DOMPurify. Record remaining upstream GTK and maintenance advisories in [the dependency review](https://github.com/rodolfo-viana/cadenza/blob/v0.3.6/docs/security-review-0.3.6.md).
+- Update Rust dependencies and the KaTeX/Mermaid distributions for known security advisories, including their bundled DOMPurify. Six advisories remain, none with a compatible fix: glib 0.18 (RUSTSEC-2024-0429), which Tauri's GTK 3 stack requires and for which no call path from Cadenza was found, and maintenance notices for chrono, proc-macro-error, zvariant, zvariant_derive and zbus_names.
 
 ### Verification
 

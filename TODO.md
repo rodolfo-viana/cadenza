@@ -30,7 +30,7 @@ Implemented with two built-in styles, numbered and author–year.
 
 ## Format painter
 
-Available in version 0.3.6. See [Editing tools](docs/editing-tools.md) for copied properties and keyboard shortcuts.
+Available in version 0.3.6, from the toolbar brush or with Ctrl+Alt+C (copy formatting) and Ctrl+Alt+V (apply it). Selected characters give their character formatting; a text box or shape gives its text and paragraph defaults; any object gives its fill, border, corners, shadow and padding; an image also gives its adjustments to another image.
 
 - [x] Copy and apply text or object formatting without replacing content, geometry, links or animations.
 - [x] Define clearly which properties are copied for text selections, text boxes and other object types.
@@ -39,7 +39,7 @@ Available in version 0.3.6. See [Editing tools](docs/editing-tools.md) for copie
 
 ## Find and replace
 
-Implemented for text boxes, shape text, table cells and optional speaker notes; see [Editing tools](docs/editing-tools.md).
+Implemented for text boxes, shape text, table cells and optional speaker notes (Ctrl+F or Ctrl+H). Code, equations, chart labels and diagram source are not searched.
 
 - [x] Find text across slides, show matches and navigate to the matching slide and text box.
 - [x] Replace one match or all matches, preserving surrounding rich-text formatting.
@@ -48,7 +48,7 @@ Implemented for text boxes, shape text, table cells and optional speaker notes; 
 
 ## Persistent object groups
 
-Implemented as flat groups with proportional visual scaling and Alt-click member selection; see [Editing tools](docs/editing-tools.md).
+Implemented as flat groups with proportional visual scaling and Alt-click member selection (Ctrl+G to group, Ctrl+Shift+G to ungroup). Grouping groups merges them into one; nested groups and group-level animations are not part of the model.
 
 - [x] Group and ungroup objects while preserving their positions, styles and relative stacking order.
 - [x] Move, resize and rotate a group; define how to select and edit an individual member.
@@ -82,13 +82,13 @@ Implemented as named versions kept inside the presentation file.
 
 ## Visual image cropping and framing
 
-Implemented as a visual source-region editor. Existing Fill, Fit, Stretch and numerical focus controls remain available; see [Editing tools](docs/editing-tools.md).
+Implemented as a visual source-region editor. Existing Fill, Fit, Stretch and numerical focus controls remain available and fit the cropped region into the slide's frame. The original image is never rewritten.
 
 - [x] Drag crop handles and reposition the selected source region, with a visible preview of the original image and an unchanged slide frame.
 - [x] Support aspect-ratio constraints and resetting the crop without modifying the original asset.
 - [x] Keep existing image settings compatible and preserve the crop in saved files and exports.
 - [x] Verify the Linux interaction, including Apply/Undo/Redo and keyboard controls.
-- [x] Verify the interaction on Windows/WebView2, including ratio, drag, reset and Apply/Undo/Redo; see [Windows verification](docs/windows-editing-verification.md).
+- [x] Verify the interaction on Windows/WebView2, including ratio, drag, reset and Apply/Undo/Redo: done on 2026-11-14 in the native application on Windows 11 (WebView2 157).
 
 ## Stacking order: bring forward and send backward
 

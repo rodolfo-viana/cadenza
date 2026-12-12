@@ -219,8 +219,9 @@ This checks decoded video, intermediate-page crops and the pixels of the resulti
 artifacts are described in [the fixture guide](tools/fixtures/README.md). Headless Chromium tests
 and Windows compilation do not substitute for running the app in WebKitGTK/WebView2: review
 native exports, font loading, keyboard/clipboard behavior, DPI and cancellation on both platforms
-when those paths change. PowerPoint conversion expectations are documented in
-[Interoperability](docs/interoperability.md).
+when those paths change. PowerPoint conversion is expected to keep what both formats can represent
+and to report everything else, as the [README](README.md#features) summarizes; no full round-trip
+fidelity is claimed.
 
 PowerPoint export has a separate browser/OOXML regression using the same prerequisites:
 

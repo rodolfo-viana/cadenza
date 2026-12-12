@@ -6,3 +6,5 @@
 __pycache__/
 *.pyc
 /qa-results/
+# Development notes stay local: docs/ is published by GitHub Pages
+/docs/*.md

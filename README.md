@@ -28,8 +28,13 @@ See **[live demo](https://rodolfo-viana.github.io/cadenza/attention-is-all-you-n
   connections. The [Mermaid](https://mermaid.js.org) source tab also supports sequences, timelines,
   mind maps and more; advanced source stays intact when it cannot be edited visually.
 - Rulers, draggable guides, smart guides and a snapping grid.
-- [Find and replace, format painter, visual image cropping and persistent object groups](docs/editing-tools.md)
-  in version 0.3.6, with Undo/Redo and saved-file support.
+- Find and replace (Ctrl+F) in text boxes, shapes, table cells and, if you choose, speaker notes,
+  with Replace All as a single Undo step.
+- A format painter that copies the look of text or of an object to others (Ctrl+Alt+C to copy,
+  Ctrl+Alt+V to apply) without touching their content, position or animations.
+- Visual image cropping: drag the area to keep, free or at a fixed ratio. The image file itself is
+  never changed.
+- Object groups (Ctrl+G) that move, resize and rotate as one; Alt+click selects a single member.
 - References and citations: a reference list per presentation, imported from BibTeX, pasted or
   typed in a form. Cite in any text with `[@key]` or the citation picker (Ctrl+Shift+K):
   `[@silva2024; @costa2023, p. 12]` cites several works and a page, and `@silva2024` in a sentence
@@ -48,7 +53,9 @@ See **[live demo](https://rodolfo-viana.github.io/cadenza/attention-is-all-you-n
 - A Theme Builder to make your own and share it as a `.cadenza-theme` file (fonts included) or export
   it as reveal.js CSS. Customize paragraph alignment, line spacing, space before/after and indents,
   plus bullet and numbering styles, spacing, color and size independently at nine list levels.
-  See [Theme Builder](docs/theme-builder.md) for inheritance and existing presentations.
+  Text boxes follow the theme's paragraph settings unless they set their own, so an existing
+  presentation keeps its values until you turn on **Use theme paragraph settings in existing text
+  boxes** when applying a theme.
 - Google Fonts: every family is searchable offline, and the fonts you pick are embedded in the
   presentation, so it looks the same on any computer.
 - Builds (step-by-step animations), slide transitions and Magic Move (reveal.js auto-animate).
@@ -73,9 +80,13 @@ See **[live demo](https://rodolfo-viana.github.io/cadenza/attention-is-all-you-n
 - Export to a web page, either as a folder for any web server or as a single self-contained `.html`
   file, or print to PDF.
 - Import reveal.js-style Markdown.
-- Import and export PowerPoint `.pptx` files with editable content where supported and explicit
-  conversion reports. Images and placeholders cover different unsupported cases; see the
-  [interoperability limits](docs/interoperability.md) before relying on a round trip.
+- Import and export PowerPoint `.pptx` files. Simple text, supported shapes, images, tables and
+  basic charts stay editable in both directions. On export, equations, diagrams and appearances
+  PowerPoint cannot represent become images, slides are static (no transitions, builds or timing),
+  fonts are named rather than embedded and groups are flattened; on import, what Cadenza cannot
+  read becomes a preview or a placeholder. A report lists everything that was omitted,
+  approximated or turned into an image. Keep the `.cadenza` file to go on editing: a round trip
+  through PowerPoint is not lossless.
 - Crash recovery for unsaved work.
 - Updates: when a new version is out, Cadenza offers to download and install it in place of the old
   one, then restarts and reopens your presentations.
