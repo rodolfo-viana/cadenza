@@ -1,7 +1,7 @@
 // A diagram edit is one operation: source, rendering inputs and both SVGs.
 // Rendering may outlive a selected inspector panel, so capture the target and
 // check it again inside the document's operation queue.
-import { state, apply, trackEdit, registerFlush } from './store.js';
+import { state, apply, trackEdit, registerFlush, pageById } from './store.js';
 import { renderDiagram, diagramInputs, sameDiagramInputs } from './diagrams.js';
 import { t } from './i18n.js';
 
@@ -11,7 +11,7 @@ export function createDiagramEditor(target, onChange) {
   const key = JSON.stringify([target.docId, target.slide, target.id]);
   if (sessions.has(key)) return sessions.get(key).connect(onChange);
   const read = () => state.doc?.docId === target.docId
-    ? state.doc.deck.slides.find((s) => s.id === target.slide)?.elements.find((e) => e.id === target.id)?.content
+    ? pageById(target.slide)?.elements.find((e) => e.id === target.id)?.content
     : null;
   let expected = diagramInputs(read());
   let draft = { ...expected };

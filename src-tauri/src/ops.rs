@@ -7,7 +7,10 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use crate::citations::{self, Reference};
+use crate::comments;
 use crate::layouts;
+use crate::masters;
 use crate::model::*;
 use crate::sanitize;
 pub use crate::sanitize::element as sanitize_element;
@@ -153,6 +156,94 @@ pub enum Op {
         #[serde(default)]
         label: Option<String>,
     },
+    /// Adds the references of a BibTeX file; one whose key the presentation
+    /// already has replaces it.
+    ImportReferences {
+        bibtex: String,
+    },
+    /// Adds a reference, or changes the one called `key`. A changed key is
+    /// changed in every citation too.
+    SaveReference {
+        #[serde(default)]
+        key: Option<String>,
+        entry: Box<Reference>,
+    },
+    DeleteReferences {
+        keys: Vec<String>,
+    },
+    /// Gives the presentation a master and layouts of its own (see
+    /// `masters`). Other layout operations do it when needed.
+    AdoptLayouts,
+    /// Adds a layout: a copy of `from`, or an empty one.
+    AddLayout {
+        #[serde(default)]
+        from: Option<String>,
+        #[serde(default)]
+        name: String,
+    },
+    DeleteLayout {
+        id: String,
+    },
+    /// Moves slides to another layout, keeping what they hold.
+    SetSlideLayout {
+        ids: Vec<String>,
+        layout: String,
+    },
+    /// Puts objects back where and how the slide's layout has them; with no
+    /// `ids`, all of them, and the placeholders the slide lost.
+    ResetToLayout {
+        slide: String,
+        #[serde(default)]
+        ids: Vec<String>,
+    },
+    /// A review comment on a slide, or on one of its objects.
+    AddComment {
+        slide: String,
+        #[serde(default)]
+        element: Option<String>,
+        #[serde(default)]
+        author: String,
+        text: String,
+    },
+    ReplyComment {
+        slide: String,
+        comment: String,
+        #[serde(default)]
+        author: String,
+        text: String,
+    },
+    /// Changes the text of a comment or of one of its replies.
+    EditComment {
+        slide: String,
+        comment: String,
+        #[serde(default)]
+        reply: Option<String>,
+        text: String,
+    },
+    ResolveComment {
+        slide: String,
+        comment: String,
+        resolved: bool,
+    },
+    /// Deletes a comment with its replies, or one reply.
+    DeleteComment {
+        slide: String,
+        comment: String,
+        #[serde(default)]
+        reply: Option<String>,
+    },
+}
+
+impl Op {
+    /// Whether what the operation changes on a slide is the author's doing
+    /// there. Operations that rearrange every slide alike, or that follow a
+    /// layout, are not: they make no object the slide's own.
+    fn edits_slides(&self) -> bool {
+        !matches!(
+            self,
+            Op::ResizeDeck { .. } | Op::ReplaceDeck { .. } | Op::ApplyTheme { .. } | Op::AdoptLayouts | Op::SetSlideLayout { .. } | Op::ResetToLayout { .. }
+        )
+    }
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -172,11 +263,15 @@ pub struct OpOutcome {
     pub created: Vec<String>,
 }
 
-/// Marks an undo label that is not written straight into `outcome(…)`, so
-/// tools/i18n.py finds it for translation (like `N_` in JavaScript).
-const fn n_(label: &'static str) -> &'static str {
+/// Marks an undo label or a message that is not written straight into
+/// `outcome(…)` or `bail!(…)`, so tools/i18n.py finds it for translation
+/// (like `N_` in JavaScript).
+pub(crate) const fn n_(label: &'static str) -> &'static str {
     label
 }
+
+/// The undo label of `Document::restore_version`.
+pub const RESTORE_VERSION: &str = n_("Restore Version");
 
 /// The undo label for inserting an element of a kind.
 fn insert_label(kind: &str) -> &'static str {
@@ -193,6 +288,7 @@ fn insert_label(kind: &str) -> &'static str {
         "diagram" => n_("Insert Diagram"),
         "embed" => n_("Insert Web Page"),
         "camera" => n_("Insert Live Camera"),
+        "references" => n_("Insert References"),
         _ => n_("Insert"),
     }
 }
@@ -292,15 +388,42 @@ fn validate_data_source(el: &mut Element) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// A slide, or a layout: operations on what a slide holds work on both.
 fn find_slide<'a>(deck: &'a mut Deck, id: &str) -> anyhow::Result<&'a mut Slide> {
-    deck.slide_mut(id).ok_or_else(|| anyhow::anyhow!("slide not found"))
+    deck.page_mut(id).ok_or_else(|| anyhow::anyhow!("slide not found"))
 }
 
 /// Applies an operation. On error the deck is left unchanged.
 pub fn apply(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
+    apply_as(deck, op, false)
+}
+
+/// Applies a change that follows from the document rather than from its
+/// author (a measured height, a cached rendering): it makes no object a
+/// slide's own.
+pub fn apply_derived(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
+    apply_as(deck, op, true)
+}
+
+fn apply_as(deck: &mut Deck, op: Op, derived: bool) -> anyhow::Result<OpOutcome> {
     let mut work = deck.clone();
+    let authored = !derived && op.edits_slides();
+    let replaced = matches!(op, Op::ReplaceDeck { .. });
     let out = apply_inner(&mut work, op)?;
-    work.normalize();
+    if !work.layouts.is_empty() && !replaced {
+        if authored {
+            masters::track_overrides(deck, &mut work);
+        }
+        masters::propagate(deck, &mut work);
+    }
+    comments::detach_orphans(deck, &mut work);
+    // The references were tidied when they last changed: thousands of them
+    // are not gone through again for every keystroke.
+    if work.bibliography == deck.bibliography {
+        work.normalize_pages();
+    } else {
+        work.normalize();
+    }
     *deck = work;
     Ok(out)
 }
@@ -357,14 +480,14 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             let tables: Vec<_> = changes
                 .iter()
                 .filter_map(|change| {
-                    let el = deck.slide(&change.slide)?.element(change.element.as_deref()?)?;
+                    let el = deck.page(&change.slide)?.element(change.element.as_deref()?)?;
                     el.data_source.as_ref().filter(|_| matches!(el.content, Content::Table(_)))?;
                     Some((change.slide.clone(), el.id.clone(), el.content.clone()))
                 })
                 .collect();
             crate::textchange::apply(deck, changes)?;
             for (sid, eid, before) in tables {
-                if let Some(el) = deck.slide_mut(&sid).and_then(|s| s.element_mut(&eid))
+                if let Some(el) = deck.page_mut(&sid).and_then(|s| s.element_mut(&eid))
                     && data_changed(&before, &el.content)
                     && let Some(source) = &mut el.data_source
                 {
@@ -374,7 +497,7 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             Ok(outcome(if all { n_("Replace All") } else { n_("Replace Text") }, slide, vec![]))
         }
         Op::AddSlide { after, layout } => {
-            let slide = layouts::new_slide(&layout, deck.width, deck.height);
+            let slide = masters::new_slide(deck, &layout);
             let id = slide.id.clone();
             let idx = after.and_then(|a| deck.slide_index(&a)).map(|i| i + 1).unwrap_or(deck.slides.len());
             // A slide inserted inside a vertical stack joins the stack.
@@ -405,7 +528,7 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             let first = ids.iter().filter_map(|id| deck.slide_index(id)).min();
             deck.slides.retain(|s| !ids.contains(&s.id));
             if deck.slides.is_empty() {
-                deck.slides.push(layouts::new_slide("blank", deck.width, deck.height));
+                deck.slides.push(masters::new_slide(deck, "blank"));
             }
             let next = first.map(|i| i.min(deck.slides.len() - 1)).map(|i| deck.slides[i].id.clone());
             Ok(outcome(if ids.len() > 1 { n_("Delete Slides") } else { n_("Delete Slide") }, next, vec![]))
@@ -430,6 +553,8 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             let mut created = Vec::new();
             for (offset, mut s) in slides.into_iter().enumerate() {
                 s.id = new_id("s");
+                // Comments belong to the slide they were made on.
+                s.comments.clear();
                 for el in &mut s.elements {
                     el.id = new_id("e");
                     sanitize_element(el);
@@ -441,26 +566,47 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             Ok(outcome("Paste Slides", created.last().cloned(), created))
         }
         Op::UpdateSlides { ids, patch } => {
-            let patch = strip(&patch, &["id", "elements"]);
+            let patch = strip(&patch, &["id", "elements", "comments"]);
+            // A slide changes layout with SetSlideLayout, which moves its
+            // content along; a layout says here whether it shows the master.
+            let slide_patch = strip(&patch, &["layout", "name"]);
+            let layouts = ids.iter().filter(|id| deck.layout(id).is_some()).count();
             for id in &ids {
+                let patch = if deck.layout(id).is_some() { &patch } else { &slide_patch };
                 let slide = find_slide(deck, id)?;
                 let elements = std::mem::take(&mut slide.elements);
-                let mut updated: Slide = patched(slide, &patch)?;
+                let comments = std::mem::take(&mut slide.comments);
+                let mut updated: Slide = patched(slide, patch)?;
                 updated.id = id.clone();
                 updated.elements = elements;
+                updated.comments = comments;
                 *slide = updated;
             }
-            Ok(outcome("Change Slide", ids.first().cloned(), vec![]))
+            let label = if layouts > 0 { n_("Change Layout") } else { n_("Change Slide") };
+            Ok(outcome(label, ids.first().cloned(), vec![]))
         }
         Op::AddElement { slide, kind, variant, props } => {
             let mut el = layouts::new_element(&kind, &variant, deck.width, deck.height);
+            let props_given = props.is_some();
             if let Some(p) = props {
                 el = patched(&el, &strip(&p, &["id", "link"]))?;
             }
             sanitize_element(&mut el);
             validate_data_source(&mut el)?;
             let id = el.id.clone();
+            let placed = props_given;
             let s = find_slide(deck, &slide)?;
+            // A reference list goes where the slide still asks for its text:
+            // the empty body box gives it its place, and goes.
+            if kind == "references" && !placed {
+                let blank = s.elements.iter().position(|e| {
+                    !e.locked && matches!(&e.content, Content::Text(t) if t.references.is_none() && t.text.is_empty() && t.text.style.role == "body")
+                });
+                if let Some(i) = blank {
+                    let blank = s.elements.remove(i);
+                    (el.x, el.y, el.w) = (blank.x, blank.y, blank.w);
+                }
+            }
             s.elements.push(el);
             Ok(outcome(insert_label(&kind), Some(slide), vec![id]))
         }
@@ -488,6 +634,9 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
                 }
                 el.x += offset;
                 el.y += offset;
+                // A copy is an object of its own, not a second filling of
+                // the placeholder the original came from.
+                el.inherit = None;
                 sanitize_element(&mut el);
                 validate_data_source(&mut el)?;
                 created.push(el.id.clone());
@@ -509,7 +658,7 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
                     );
                 }
                 let el = s.element_mut(&u.id).ok_or_else(|| anyhow::anyhow!("element not found"))?;
-                let mut patch = strip(&u.patch, &["id", "group", "contentScale"]);
+                let mut patch = strip(&u.patch, &["id", "group", "contentScale", "inherit"]);
                 if let Some(Value::Object(c)) = patch.get_mut("content") {
                     c.remove("kind");
                 }
@@ -638,12 +787,27 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             Ok(outcome("Reorder Builds", Some(slide), vec![]))
         }
         Op::UpdateDeck { patch } => {
-            let patch = strip(&patch, &["slides", "formatVersion", "width", "height"]);
+            let mut patch = strip(&patch, &["slides", "layouts", "formatVersion", "width", "height"]);
+            // Of the references, only how they are cited is a document
+            // setting; the entries have operations of their own.
+            if let Some(bibliography) = patch.get_mut("bibliography") {
+                *bibliography = match bibliography.get("style") {
+                    Some(style) => serde_json::json!({ "style": style }),
+                    None => Value::Object(Map::new()),
+                };
+            }
             let slides = std::mem::take(&mut deck.slides);
+            let layouts = std::mem::take(&mut deck.layouts);
+            let entries = std::mem::take(&mut deck.bibliography.entries);
             let mut updated: Deck = patched(deck, &patch)?;
             updated.slides = slides;
+            updated.layouts = layouts;
+            updated.bibliography.entries = entries;
+            let only = |key: &str| patch.as_object().is_some_and(|m| m.len() == 1 && m.contains_key(key));
             let label = if patch.get("theme").is_some() {
                 n_("Change Theme")
+            } else if only("bibliography") {
+                n_("Change Citation Style")
             } else {
                 n_("Change Document")
             };
@@ -660,7 +824,7 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             deck.custom_theme = Some(*theme);
             deck.web_fonts = fonts;
             if reset_paragraphs {
-                for slide in &mut deck.slides {
+                for slide in deck.pages_mut() {
                     for el in &mut slide.elements {
                         if let Content::Text(text) = &mut el.content {
                             text.text.style.align.clear();
@@ -677,7 +841,7 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             let (nw, nh) = (width.clamp(320, 7680) as f64, height.clamp(240, 4320) as f64);
             let (sx, sy) = (nw / ow, nh / oh);
             let s = sx.min(sy);
-            for slide in &mut deck.slides {
+            for slide in deck.pages_mut() {
                 let before = slide.elements.clone();
                 for el in &mut slide.elements {
                     let (cx, cy) = ((el.x + el.w / 2.0) * sx, (el.y + el.h / 2.0) * sy);
@@ -700,7 +864,7 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
         }
         Op::ReplaceDeck { deck: new, label } => {
             *deck = *new;
-            for slide in &mut deck.slides {
+            for slide in deck.pages_mut() {
                 for el in &mut slide.elements {
                     sanitize_element(el);
                     validate_data_source(el)?;
@@ -710,6 +874,123 @@ fn apply_inner(deck: &mut Deck, op: Op) -> anyhow::Result<OpOutcome> {
             // (pastes) leave the view where it is, also when undone.
             let slide = if label.is_some() { None } else { deck.slides.first().map(|s| s.id.clone()) };
             Ok(outcome(label.as_deref().unwrap_or(n_("Replace Presentation")), slide, vec![]))
+        }
+        Op::ImportReferences { bibtex } => {
+            let entries = crate::bibtex::parse(&bibtex)?;
+            anyhow::ensure!(!entries.is_empty(), n_("No references were found in the BibTeX text"));
+            let mut created = Vec::new();
+            for mut entry in entries {
+                entry.key = citations::clean_key(&entry.key);
+                if entry.key.is_empty() {
+                    entry.key = deck.bibliography.free_key(&entry.suggested_key());
+                }
+                created.push(entry.key.clone());
+                deck.bibliography.upsert(entry);
+            }
+            anyhow::ensure!(
+                deck.bibliography.entries.len() <= citations::MAX_ENTRIES,
+                n_("This presentation has too many references")
+            );
+            Ok(outcome("Import References", None, created))
+        }
+        Op::SaveReference { key, entry } => {
+            let mut entry = *entry;
+            let wanted = match (citations::clean_key(&entry.key), &key) {
+                // A key that was erased stays what it was.
+                (k, Some(old)) if k.is_empty() => old.clone(),
+                (k, None) if k.is_empty() => entry.suggested_key(),
+                (k, _) => k,
+            };
+            match key {
+                Some(old) => {
+                    anyhow::ensure!(deck.bibliography.find(&old).is_some(), "reference not found");
+                    anyhow::ensure!(
+                        wanted == old || deck.bibliography.find(&wanted).is_none(),
+                        n_("Another reference already has this key")
+                    );
+                    // While the old key is still known, so that "@old" in
+                    // running text is read as the citation it is.
+                    citations::rename_key(deck, &old, &wanted);
+                    entry.key = wanted.clone();
+                    if let Some(slot) = deck.bibliography.entries.iter_mut().find(|e| e.key == old) {
+                        *slot = entry;
+                    }
+                    Ok(outcome("Edit Reference", None, vec![wanted]))
+                }
+                None => {
+                    anyhow::ensure!(
+                        deck.bibliography.entries.len() < citations::MAX_ENTRIES,
+                        n_("This presentation has too many references")
+                    );
+                    entry.key = deck.bibliography.free_key(&wanted);
+                    let key = entry.key.clone();
+                    deck.bibliography.entries.push(entry);
+                    Ok(outcome("Add Reference", None, vec![key]))
+                }
+            }
+        }
+        Op::DeleteReferences { keys } => {
+            let before = deck.bibliography.entries.len();
+            deck.bibliography.entries.retain(|e| !keys.contains(&e.key));
+            anyhow::ensure!(deck.bibliography.entries.len() < before, "reference not found");
+            Ok(outcome(
+                if keys.len() > 1 { n_("Delete References") } else { n_("Delete Reference") },
+                None,
+                vec![],
+            ))
+        }
+        Op::AdoptLayouts => {
+            masters::adopt(deck);
+            Ok(outcome("Edit Layouts", None, vec![]))
+        }
+        Op::AddLayout { from, name } => {
+            let id = masters::add_layout(deck, from.as_deref(), &name)?;
+            Ok(outcome(
+                if from.is_some() { n_("Duplicate Layout") } else { n_("New Layout") },
+                Some(id.clone()),
+                vec![id],
+            ))
+        }
+        Op::DeleteLayout { id } => {
+            let at = deck.layouts.iter().position(|l| l.id == id);
+            masters::delete_layout(deck, &id)?;
+            let next = at.map(|i| i.min(deck.layouts.len() - 1)).map(|i| deck.layouts[i].id.clone());
+            Ok(outcome("Delete Layout", next, vec![]))
+        }
+        Op::SetSlideLayout { ids, layout } => {
+            anyhow::ensure!(!ids.is_empty(), "slide not found");
+            for id in &ids {
+                masters::set_layout(deck, id, &layout)?;
+            }
+            Ok(outcome("Change Layout", ids.first().cloned(), vec![]))
+        }
+        Op::ResetToLayout { slide, ids } => {
+            masters::reset(deck, &slide, &ids)?;
+            Ok(outcome("Reset to Layout", Some(slide), vec![]))
+        }
+        Op::AddComment { slide, element, author, text } => {
+            let id = comments::add(find_slide(deck, &slide)?, element, &author, &text)?;
+            Ok(outcome("Add Comment", Some(slide), vec![id]))
+        }
+        Op::ReplyComment { slide, comment, author, text } => {
+            let id = comments::reply(find_slide(deck, &slide)?, &comment, &author, &text)?;
+            Ok(outcome("Reply to Comment", Some(slide), vec![id]))
+        }
+        Op::EditComment { slide, comment, reply, text } => {
+            comments::edit(find_slide(deck, &slide)?, &comment, reply.as_deref(), &text)?;
+            Ok(outcome("Edit Comment", Some(slide), vec![]))
+        }
+        Op::ResolveComment { slide, comment, resolved } => {
+            comments::resolve(find_slide(deck, &slide)?, &comment, resolved)?;
+            Ok(outcome(
+                if resolved { n_("Resolve Comment") } else { n_("Reopen Comment") },
+                Some(slide),
+                vec![],
+            ))
+        }
+        Op::DeleteComment { slide, comment, reply } => {
+            comments::delete(find_slide(deck, &slide)?, &comment, reply.as_deref())?;
+            Ok(outcome("Delete Comment", Some(slide), vec![]))
         }
     }
 }
@@ -1299,7 +1580,7 @@ mod tests {
         };
         text.style.font_size = 40.0;
         let el = &mut d.slides[0].elements[0];
-        el.content = Content::Text(TextContent { text });
+        el.content = Content::Text(TextContent { text, references: None });
         el.build.path = vec![[0.0, 0.0], [200.0, -100.0]];
         d.slides[0].elements[1].content = Content::Table(TableContent {
             rows: vec![vec![r#"<span style="font-size:30px">x</span>"#.into()]],

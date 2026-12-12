@@ -8,14 +8,16 @@
 import { expandGroups } from './groups.js';
 import { useLayoutEffect, useReducer } from './lib.js';
 import { invoke, dialog, events, currentWindow, getAllWindows, FILE_FILTER } from './api.js';
-import { t, setLanguage } from './i18n.js';
+import { t, tn, setLanguage } from './i18n.js';
 import { clone, fileName, scopeCss } from './util.js';
 
 export const state = {
   ready: false,
   info: null, // app info: themes, layouts, shapes, settings, recent...
   doc: null, // current document view
-  slideId: null, // slide shown in the canvas
+  slideId: null, // slide (in layout mode: layout) shown in the canvas
+  layoutMode: false, // editing the master and the layouts instead of the slides
+  returnSlide: null, // the slide to go back to when layout mode ends
   selectedSlides: [], // navigator selection
   selection: [], // selected element ids on the current slide
   editing: null, // element id whose text is being edited
@@ -60,8 +62,21 @@ export function useStore() {
 // ---------------------------------------------------------------------------
 
 export const deck = () => state.doc?.deck;
-export const currentSlide = () => state.doc?.deck.slides.find((s) => s.id === state.slideId) || null;
-export const currentIndex = () => state.doc?.deck.slides.findIndex((s) => s.id === state.slideId) ?? -1;
+/** A slide or a layout: both hold elements and are edited alike. */
+export const pageById = (id, d = state.doc?.deck) => d?.slides.find((s) => s.id === id) || d?.layouts?.find((s) => s.id === id) || null;
+/** What the navigator lists and the canvas edits: the slides, or in layout mode the master and the layouts. */
+export const pages = (d = state.doc?.deck, layoutMode = state.layoutMode) => (layoutMode ? d?.layouts : d?.slides) || [];
+export const currentSlide = () => pages().find((s) => s.id === state.slideId) || null;
+export const currentIndex = () => pages().findIndex((s) => s.id === state.slideId);
+/** Whether the page being edited is a layout or the master. */
+export const isLayout = (id = state.slideId) => !!state.doc?.deck.layouts?.some((l) => l.id === id);
+/** The layout a slide is made from, in a presentation that has layouts of its own. */
+export const layoutOf = (slide, d = state.doc?.deck) => (slide && d?.layouts?.find((l) => l.id === slide.layout && l.id !== 'master')) || null;
+/** The layouts new slides can be made from: the presentation's own, or the built-in ones. */
+export const slideLayouts = () => {
+  const own = state.doc?.deck.layouts?.filter((l) => l.id !== 'master');
+  return own?.length ? own : state.info?.layouts || [];
+};
 export const selectedElements = () => {
   const s = currentSlide();
   return s ? s.elements.filter((e) => state.selection.includes(e.id)) : [];
@@ -259,15 +274,20 @@ function ingest(view, { navigate = true, select = true } = {}) {
   const missedView = sameDoc && !view.full && view.revision > prev.revision + 1;
   const slides = view.full || !prev ? {} : { ...prev.slides };
   Object.assign(slides, view.slides);
-  const ids = view.deck.slides.map((s) => s.id);
-  for (const k of Object.keys(slides)) if (!ids.includes(k)) delete slides[k];
+  const rendered = [...view.deck.slides, ...(view.deck.layouts || [])].map((s) => s.id);
+  for (const k of Object.keys(slides)) if (!rendered.includes(k)) delete slides[k];
   const doc = { ...view, slides, version: (prev?.version || 0) + 1 };
 
+  // Layout mode ends when the presentation has no layouts (an undo took them).
+  const layoutMode = state.layoutMode && sameDoc && !!view.deck.layouts?.length;
+  const list = pages(view.deck, layoutMode);
+  const ids = list.map((s) => s.id);
   let slideId = state.slideId;
+  if (state.layoutMode && !layoutMode) slideId = state.returnSlide;
   const outcome = view.outcome;
   if (navigate && outcome?.slide && ids.includes(outcome.slide)) slideId = outcome.slide;
   if (!ids.includes(slideId)) slideId = ids[0] || null;
-  const slide = view.deck.slides.find((s) => s.id === slideId);
+  const slide = list.find((s) => s.id === slideId);
   const elIds = slide ? slide.elements.map((e) => e.id) : [];
 
   let selection = slideId === state.slideId ? state.selection.filter((id) => elIds.includes(id)) : [];
@@ -280,7 +300,7 @@ function ingest(view, { navigate = true, select = true } = {}) {
   if (!selectedSlides.includes(slideId)) selectedSlides = slideId ? [slideId] : [];
 
   const editing = state.editing && elIds.includes(state.editing) ? state.editing : null;
-  set({ doc, slideId, selection, selectedSlides, editing });
+  set({ doc, slideId, selection, selectedSlides, editing, layoutMode });
   applyDeckStyles(view);
   updateWindowTitle();
   // Incremental renderings depend on the previous view having arrived.
@@ -300,6 +320,8 @@ function loadView(view) {
     formatPainter: null,
     doc: null,
     slideId: view.deck.slides[0]?.id || null,
+    layoutMode: false,
+    returnSlide: null,
     selection: [],
     selectedSlides: [],
     editing: null,
@@ -308,6 +330,12 @@ function loadView(view) {
     tab: 'format',
   });
   ingest(view);
+  // Versions the file lists and Rust could not read (a damaged file): the
+  // next save writes the file without them, so it is said now.
+  if (view.versionsLost) {
+    const lost = view.versionsLost;
+    toast(tn('{n} saved version of this file could not be read and is no longer in its history.', '{n} saved versions of this file could not be read and are no longer in its history.', lost), 'error');
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -415,7 +443,7 @@ async function stepHistory(command, available) {
  * be copied or moved). Not while a text is being edited.
  */
 function selectChanged(before) {
-  const old = before.slides.find((s) => s.id === state.slideId);
+  const old = pageById(state.slideId, before);
   if (!old || state.editing) return;
   const was = new Map(old.elements.map((e) => [e.id, JSON.stringify(e)]));
   const ids = (currentSlide()?.elements || []).filter((e) => was.get(e.id) !== JSON.stringify(e)).map((e) => e.id);
@@ -430,20 +458,61 @@ export const seal = () => state.doc && invoke('doc_seal', { docId: state.doc.doc
 
 export function goToSlide(id, { keepSelection = false } = {}) {
   if (!id || id === state.slideId) return;
+  const d = state.doc?.deck;
+  const layout = !!d?.layouts?.some((l) => l.id === id);
+  // A slide asked for among the layouts (a search result, "Go to slide")
+  // ends layout mode; a layout is only shown in layout mode.
+  const leave = state.layoutMode && !layout && !!d?.slides.some((s) => s.id === id);
+  if (layout && !state.layoutMode) return;
   set({
     slideId: id,
     selection: [],
     editing: null,
     editingTable: null,
-    selectedSlides: keepSelection ? state.selectedSlides : [id],
+    selectedSlides: keepSelection && !leave ? state.selectedSlides : [id],
+    ...(leave ? { layoutMode: false, returnSlide: null } : {}),
   });
 }
 
 export function stepSlide(delta) {
-  const slides = state.doc?.deck.slides || [];
+  const slides = pages();
   const i = slides.findIndex((s) => s.id === state.slideId);
   const next = slides[Math.min(slides.length - 1, Math.max(0, i + delta))];
   if (next) goToSlide(next.id);
+}
+
+/**
+ * Edits the master and the layouts in place of the slides. A presentation
+ * that has none of its own gets them first (one undo step).
+ */
+let entering = null;
+export function enterLayoutMode() {
+  // Asked twice (a double click, a menu and a button): one entry.
+  entering ||= enterLayouts().finally(() => {
+    entering = null;
+  });
+  return entering;
+}
+
+async function enterLayouts() {
+  const docId = state.doc?.docId;
+  if (!docId || state.layoutMode) return;
+  // The slide to come back to, before anything else can change the view.
+  const from = currentSlide();
+  if (!(await flushEdits()) || state.doc?.docId !== docId || state.layoutMode) return;
+  if (!state.doc.deck.layouts?.length) await apply({ op: 'adoptLayouts' }, { navigate: false });
+  const layouts = state.doc?.deck.layouts || [];
+  if (state.doc?.docId !== docId || state.layoutMode || !layouts.length) return;
+  // Start on the layout of the slide in view.
+  const start = layouts.find((l) => l.id === pageById(from?.id)?.layout && l.id !== 'master') || layouts[0];
+  set({ layoutMode: true, returnSlide: from?.id || null, slideId: start.id, selectedSlides: [start.id], selection: [], editing: null, editingTable: null, tab: 'format', findReplace: false });
+}
+
+export async function exitLayoutMode() {
+  if (!state.layoutMode || !(await flushEdits())) return;
+  const slides = state.doc?.deck.slides || [];
+  const back = slides.find((s) => s.id === state.returnSlide) || slides[0];
+  set({ layoutMode: false, returnSlide: null, slideId: back?.id || null, selectedSlides: back ? [back.id] : [], selection: [], editing: null, editingTable: null });
 }
 
 export const select = (ids, { individual = false } = {}) => set({ selection: individual ? ids : expandGroups(currentSlide(), ids), focus: 'canvas' });
@@ -550,7 +619,7 @@ export async function closeDocument() {
     toast(String(e), 'error');
     return false;
   }
-  set({ doc: null, slideId: null, selection: [], selectedSlides: [], editing: null, editingTable: null });
+  set({ doc: null, slideId: null, layoutMode: false, returnSlide: null, selection: [], selectedSlides: [], editing: null, editingTable: null });
   updateWindowTitle();
   refreshRecent();
   refreshRecoverable();
@@ -617,7 +686,9 @@ export async function play(fromCurrent = false) {
     // A diagram drawn a moment ago has its picture by then.
     await import('./diagrams.js').then((m) => m.ensureDiagrams());
     if (state.doc?.docId !== docId) return;
-    await invoke('present_start', { fromSlide: fromCurrent ? state.slideId : null, presenter: null, docId });
+    // Among the layouts, "from this slide" is the slide they were opened from.
+    const from = state.layoutMode ? state.returnSlide : state.slideId;
+    await invoke('present_start', { fromSlide: fromCurrent ? from : null, presenter: null, docId });
   } catch (e) {
     toast(String(e), 'error');
   }
@@ -681,7 +752,7 @@ export async function boot() {
   events.listen('cz-present-ended', (e) => {
     set({ presenting: false });
     const slide = e.payload?.slide;
-    if (slide && state.doc?.deck.slides.some((s) => s.id === slide)) goToSlide(slide);
+    if (slide && !state.layoutMode && state.doc?.deck.slides.some((s) => s.id === slide)) goToSlide(slide);
   });
 
   const st = await invoke('doc_state');

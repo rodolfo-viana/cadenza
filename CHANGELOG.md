@@ -2,6 +2,32 @@
 
 Notable changes to Cadenza. Each version's section is also shown on its GitHub release page.
 
+## Unreleased
+
+References and citations, an editable master with layouts, review comments and a version history kept in the presentation file.
+
+### New
+
+- Keep a list of references in the presentation: import and export BibTeX, paste entries or type them in a form. Cite in any text with `[@key]` or the citation picker (Ctrl+Shift+K), numbered in order of citation or as author–year, and insert a reference list that Cadenza writes from the citations. Citations without a reference are marked and reported.
+- Edit the master and the layouts of a presentation. Objects on the master show on every slide; a layout's placeholders give each slide its own box, which follows the placeholder's position, size and style until it is changed on the slide. Reset to Layout restores it, and slides can be moved to another layout with their content.
+- Comment on slides and objects in the inspector's Comments tab, with replies and resolve/reopen. Comments are saved in the presentation and are never shown in a presentation, an export or a print.
+- Save named versions of a presentation and browse, preview and restore them later. Versions are kept inside the `.cadenza` file with the media they use; restoring keeps what it replaces and can be undone.
+
+### Changes
+
+- The file format version is unchanged: earlier presentations open as before. Cadenza 0.3.7 and earlier open presentations that use these features, but drop the references, layouts, comments and version history when they save them.
+- Translate the new interface to Brazilian and European Portuguese. Other languages show it in English until translated.
+
+### Fixes
+
+- The translation tooling reads the interface strings of Rust files that declare a test module at the top, such as the undo labels of operations; they were being left out of the translation manifest.
+- PowerPoint export leaves out text boxes, images and videos that were left empty, as a presentation does. Their editor prompts ("Slide title", "Double-click to choose an image") were being written into the file as pictures.
+
+### Verification
+
+- Add Rust tests for the BibTeX reader, citations, layouts, comments and versions through the same operations, package format and renderer the editor uses, Node tests of the interface logic, and a browser regression page that shows a document rendered by Rust in the real interface. The Linux application was then driven end to end in an isolated profile (references, citations, layouts, comments, versions, recovery after a crash, the HTML, website, BibTeX and PowerPoint exports, and presenting). The Windows application has not been exercised with these features.
+- Two independent reviews of the backend and of the interface were run before release, and their findings fixed with regression tests: bounded reading of hostile BibTeX and citation text, version ids that cannot collide with the history's index, comments kept out of the clipboard, exports unaffected by media that only an unused layout holds, and edits in progress ended before a version is restored or a citation key renamed.
+
 ## 0.3.7 — 2026-12-10
 
 Cadenza 0.3.7 fixes the inspector's Document tab, which stopped the editor window from updating in 0.3.6, and has a new app icon.

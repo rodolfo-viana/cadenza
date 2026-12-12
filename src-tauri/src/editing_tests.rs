@@ -43,6 +43,7 @@ fn render(d: &Deck, e: &Element, mode: Mode) -> String {
             mode,
             asset_url: &str::to_string,
             youtube_host: None,
+            cache: Default::default(),
         },
     )
 }

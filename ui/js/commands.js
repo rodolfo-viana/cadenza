@@ -24,6 +24,8 @@ export const COMMANDS = [
   { id: 'file.open', group: N_('File'), label: N_('Open…'), icon: 'folder-open', keys: ['Mod+O'], global: true, run: S.openDialog },
   { id: 'file.save', group: N_('File'), label: N_('Save'), icon: 'save', keys: ['Mod+S'], global: true, when: hasDoc, run: () => S.save() },
   { id: 'file.saveAs', group: N_('File'), label: N_('Save As…'), keys: ['Mod+Shift+S'], global: true, when: hasDoc, run: () => S.save({ as: true }) },
+  { id: 'file.saveVersion', group: N_('File'), label: N_('Save Version…'), icon: 'star', when: hasDoc, run: () => import('./versions.js').then((m) => m.saveVersion()) },
+  { id: 'file.versions', group: N_('File'), label: N_('Version History…'), icon: 'history', when: hasDoc, run: () => import('./versions.js').then((m) => m.openVersions()) },
   { id: 'file.close', group: N_('File'), label: N_('Close Presentation'), keys: ['Mod+W'], global: true, when: hasDoc, run: S.closeDocument },
   { id: 'file.importPptx', group: N_('File'), label: N_('Import PowerPoint…'), icon: 'file-down', run: () => import('./pptx-actions.js').then((m) => m.importPowerPoint()) },
   { id: 'file.importMd', group: N_('File'), label: N_('Import Markdown…'), icon: 'file-down', when: hasDoc, run: A.importMarkdown },
@@ -33,7 +35,8 @@ export const COMMANDS = [
   { id: 'file.exportPptx', group: N_('Export'), label: N_('Export PowerPoint…'), icon: 'file-down', when: hasDoc, run: () => S.openModal('pptxExport') },
 
   // Edit
-  { id: 'edit.find', group: N_('Edit'), label: N_('Find and Replace…'), icon: 'search', keys: ['Mod+F', 'Mod+H'], global: true, when: hasDoc,
+  // Find and Replace reads the slides: among the layouts there is nothing of theirs to find.
+  { id: 'edit.find', group: N_('Edit'), label: N_('Find and Replace…'), icon: 'search', keys: ['Mod+F', 'Mod+H'], global: true, when: () => hasDoc() && !S.state.layoutMode,
     run: () => import('./findreplace.js').then((m) => m.openFindReplace()) },
   { id: 'edit.undo', group: N_('Edit'), label: N_('Undo'), icon: 'undo-2', keys: ['Mod+Z'], when: () => S.state.doc?.canUndo, run: S.undo },
   { id: 'edit.redo', group: N_('Edit'), label: N_('Redo'), icon: 'redo-2', keys: ['Mod+Shift+Z', 'Mod+Y'], when: () => S.state.doc?.canRedo, run: S.redo },
@@ -80,6 +83,16 @@ export const COMMANDS = [
   { id: 'insert.math', group: N_('Insert'), label: N_('Equation (LaTeX)'), icon: 'sigma', when: hasDoc, run: () => A.insert('math') },
   { id: 'insert.diagram', group: N_('Insert'), label: N_('Diagram (Mermaid)'), icon: 'workflow', when: hasDoc, run: () => A.insert('diagram') },
 
+  // References: citations are plain text ("[@key]") that Rust renders.
+  { id: 'insert.citation', group: N_('Insert'), label: N_('Citation…'), icon: 'quote', keys: ['Mod+Shift+K'], global: true, when: hasDoc,
+    run: () => import('./references.js').then((m) => m.insertCitation()) },
+  { id: 'insert.references', group: N_('Insert'), label: N_('Reference List'), icon: 'list', when: hasDoc, run: () => A.insert('references') },
+  { id: 'doc.references', group: N_('Document'), label: N_('References…'), icon: 'library', when: hasDoc, run: () => import('./references.js').then((m) => m.openReferences()) },
+
+  // Review
+  { id: 'comment.add', group: N_('Review'), label: N_('Add Comment…'), icon: 'message-square', keys: ['Mod+Alt+M'], global: true, when: hasDoc,
+    run: () => import('./comments.js').then((m) => m.startComment()) },
+
   // Slides
   { id: 'slide.new', group: N_('Slide'), label: N_('New Slide'), icon: 'plus', keys: ['Mod+M', 'Mod+Enter'], when: hasDoc, run: () => A.addSlide() },
   { id: 'slide.duplicate', group: N_('Slide'), label: N_('Duplicate Slide'), icon: 'copy', keys: ['Mod+Shift+D'], when: hasDoc, run: () => A.duplicateSlides() },
@@ -87,6 +100,8 @@ export const COMMANDS = [
   { id: 'slide.skip', group: N_('Slide'), label: N_('Skip / Unskip Slide'), icon: 'eye-off', when: hasDoc, run: () => A.toggleSkip() },
   { id: 'slide.indent', group: N_('Slide'), label: N_('Make Vertical Sub-slide'), icon: 'indent-increase', when: hasDoc, run: () => A.setNested(true) },
   { id: 'slide.outdent', group: N_('Slide'), label: N_('Make Top-level Slide'), icon: 'indent-decrease', when: hasDoc, run: () => A.setNested(false) },
+  { id: 'layout.edit', group: N_('Slide'), label: N_('Edit Layouts…'), icon: 'layout-template', when: () => hasDoc() && !S.state.layoutMode, run: S.enterLayoutMode },
+  { id: 'layout.done', group: N_('Slide'), label: N_('Done Editing Layouts'), icon: 'check', when: () => hasDoc() && S.state.layoutMode, run: S.exitLayoutMode },
   { id: 'slide.next', group: N_('Slide'), label: N_('Next Slide'), keys: ['PageDown'], when: hasDoc, hidden: true, run: () => S.stepSlide(1) },
   { id: 'slide.prev', group: N_('Slide'), label: N_('Previous Slide'), keys: ['PageUp'], when: hasDoc, hidden: true, run: () => S.stepSlide(-1) },
 
@@ -130,6 +145,7 @@ export const COMMANDS = [
   { id: 'view.format', group: N_('View'), label: N_('Format Inspector'), icon: 'paintbrush', when: hasDoc, run: () => showTab('format') },
   { id: 'view.animate', group: N_('View'), label: N_('Animate Inspector'), icon: 'sparkles', when: hasDoc, run: () => showTab('animate') },
   { id: 'view.document', group: N_('View'), label: N_('Document Inspector'), icon: 'file-text', when: hasDoc, run: () => showTab('document') },
+  { id: 'view.comments', group: N_('View'), label: N_('Comments Inspector'), icon: 'message-square', when: hasDoc, run: () => showTab('comments') },
 
   // Themes
   { id: 'theme.builder', group: N_('Theme'), label: N_('Theme Builder…'), icon: 'swatch-book', when: hasDoc, run: () => import('./themebuilder.js').then((m) => m.openThemeBuilder()) },

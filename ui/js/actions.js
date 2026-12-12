@@ -23,8 +23,9 @@ import {
   ingestView,
   deckTitle,
   undo,
+  pageById,
 } from './store.js';
-import { t, N_ } from './i18n.js';
+import { t, tn, N_ } from './i18n.js';
 import { chartSteps } from './charts.js';
 import { fileExt, fileName, textToHtml, bounds, unionBounds, isBlankHtml, isVideoLink } from './util.js';
 
@@ -41,7 +42,7 @@ import { fileExt, fileName, textToHtml, bounds, unionBounds, isBlankHtml, isVide
 export async function insert(kind, variant = '', props = null, target = { docId: state.doc?.docId, slideId: state.slideId }, { quiet = false } = {}) {
   if (!target.docId || state.doc?.docId !== target.docId || !target.slideId) return null;
   if (!(await flushEdits())) return null;
-  if (state.doc?.docId !== target.docId || !deck().slides.some((s) => s.id === target.slideId)) return null;
+  if (state.doc?.docId !== target.docId || !pageById(target.slideId)) return null;
   if (!quiet) set({ editing: null, editingTable: null });
   const op = { op: 'addElement', slide: target.slideId, kind, variant, props };
   const out = await apply(op, { docId: target.docId, navigate: !quiet, select: !quiet });
@@ -117,7 +118,9 @@ export async function insertAsset(asset, at = null, offset = 0, extra = {}, targ
   // their text would delete it), and a note says where it went.
   const quiet = movedOn(target);
   const id = await insert(kind, '', props, target, { quiet });
-  if (id && quiet) toast(t('Added to slide {n}', { n: deck().slides.findIndex((s) => s.id === target.slideId) + 1 }));
+  // A layout has no number.
+  const n = deck().slides.findIndex((s) => s.id === target.slideId) + 1;
+  if (id && quiet) toast(n ? t('Added to slide {n}', { n }) : t('Added to the layout'));
   return id;
 }
 
@@ -267,7 +270,7 @@ export function nudge(dx, dy) {
   // before the previous move is back would all start from the same place.
   apply(
     () => {
-      const els = (deck()?.slides.find((s) => s.id === slide)?.elements || []).filter((e) => ids.includes(e.id));
+      const els = (pageById(slide)?.elements || []).filter((e) => ids.includes(e.id));
       return els.length ? { op: 'updateElements', slide, updates: els.map((e) => ({ id: e.id, patch: { x: e.x + dx, y: e.y + dy } })) } : null;
     },
     { coalesce: 'nudge:' + ids.join(',') },
@@ -288,6 +291,8 @@ export function resetImageSize(el) {
 
 export async function addSlide(layout = null) {
   if (!state.doc) return;
+  // Among the layouts, "new" makes a layout.
+  if (state.layoutMode) return import('./masters.js').then((m) => m.newLayout());
   if (!(await flushEdits())) return;
   const cur = currentSlide();
   const l = layout || (cur && cur.layout === 'title' ? 'title-content' : cur?.layout || 'title-content');
@@ -296,31 +301,55 @@ export async function addSlide(layout = null) {
 
 export async function duplicateSlides(ids = state.selectedSlides) {
   if (!ids.length) return;
+  if (state.layoutMode) {
+    if (ids[0] !== 'master') await import('./masters.js').then((m) => m.newLayout(ids[0]));
+    return;
+  }
   if (!(await flushEdits())) return;
   await apply({ op: 'duplicateSlides', ids });
 }
 
 export async function deleteSlides(ids = state.selectedSlides) {
   if (!ids.length) return;
+  if (state.layoutMode) {
+    const layout = pageById(ids[0]);
+    if (layout) await import('./masters.js').then((m) => m.deleteLayout(layout));
+    return;
+  }
   if (!(await flushEdits())) return;
+  if (!(await confirmCommentLoss(ids, t('Delete Slide')))) return;
   set({ selection: [], editing: null });
   await apply({ op: 'deleteSlides', ids });
 }
 
+/**
+ * Open comments go with their slides, deleted or cut (a pasted slide starts
+ * without comments): asks before they do. True to go on.
+ */
+async function confirmCommentLoss(ids, title) {
+  const open = deck()
+    .slides.filter((s) => ids.includes(s.id))
+    .reduce((n, s) => n + (s.comments || []).filter((c) => !c.resolved).length, 0);
+  if (!open) return true;
+  return dialog.ask(tn('{n} open comment will also be deleted.', '{n} open comments will also be deleted.', open), { title, kind: 'warning' });
+}
+
 export function toggleSkip(ids = state.selectedSlides) {
-  const slides = deck().slides.filter((s) => ids.includes(s.id));
+  const slides = state.layoutMode ? [] : deck().slides.filter((s) => ids.includes(s.id));
   if (!slides.length) return;
   const hide = !slides.every((s) => s.hidden);
   updateSlides(ids, { hidden: hide });
 }
 
 export function setNested(nested, ids = state.selectedSlides) {
+  if (state.layoutMode) return;
   const first = deck().slides[0]?.id;
   const target = ids.filter((id) => !(nested && id === first));
   if (target.length) updateSlides(target, { nested });
 }
 
 export async function moveSlides(ids, to) {
+  if (state.layoutMode) return;
   await apply({ op: 'moveSlides', ids, to }, { navigate: false });
 }
 
@@ -344,7 +373,8 @@ export function onCopy(e, cut = false) {
 export function copySelection(cut = false) {
   const slides = state.focus === 'slides';
   let ids = [...(slides ? state.selectedSlides : state.selection)];
-  if (!state.doc || !ids.length) return;
+  // Layouts are duplicated, not copied: they are no slides to paste.
+  if (!state.doc || !ids.length || (slides && state.layoutMode)) return;
   const docId = state.doc.docId;
   const slide = state.slideId;
   // The backend snapshots and writes the clipboard under one lock shared by
@@ -354,10 +384,11 @@ export function copySelection(cut = false) {
     try {
       if (!(await flushEdits())) return;
       if (state.doc?.docId !== docId) return;
-      if (cut && !slides) ids = expandGroups(deck().slides.find((s) => s.id === slide), ids);
+      if (cut && slides && (!(await confirmCommentLoss(ids, t('Cut'))) || state.doc?.docId !== docId)) return;
+      if (cut && !slides) ids = expandGroups(pageById(slide), ids);
       await (slides
         ? copySlides(deck().slides.filter((s) => ids.includes(s.id)))
-        : copyElements((deck().slides.find((s) => s.id === slide)?.elements || []).filter((el) => ids.includes(el.id))));
+        : copyElements((pageById(slide)?.elements || []).filter((el) => ids.includes(el.id))));
       lastCopySlide = slide;
       pasteCount = 0;
       if (cut && state.doc?.docId === docId) {
@@ -416,7 +447,9 @@ async function pasteData(files, text, target, docId) {
     return;
   }
   if (clip?.type === 'slides') {
-    await pasteClip(clip, target);
+    // Slides are pasted among the slides, not among the layouts.
+    if (state.layoutMode) toast(t('Leave the layouts to paste slides.'));
+    else await pasteClip(clip, target);
     return;
   }
   const images = files.filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));

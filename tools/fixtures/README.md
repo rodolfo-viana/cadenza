@@ -44,3 +44,15 @@ This test verifies conversion structure and preserves a PPTX for opening in
 an independent viewer; native screenshot fidelity is tested separately on
 Windows WebView2 and Linux WebKit. No test reads the active document or starts
 a camera.
+
+`authoring-view.json` is a document view with references, citations, a master
+and layouts, review comments and a saved version, as the editor receives it
+from Rust (rendered slides included). `tools/test_authoring.html` shows it in
+the real interface. Write it again after changing what Rust renders or
+serializes for these features (ids and timestamps change on every run; the
+tests read them from the file):
+
+```sh
+cargo run --manifest-path src-tauri/Cargo.toml --example authoring_fixture > tools/fixtures/authoring-view.json
+python3 tools/test_browser.py --page test_authoring.html
+```

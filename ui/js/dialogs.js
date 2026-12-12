@@ -17,12 +17,14 @@ import { ChartData } from './datachart.js';
 import { PptxExport, PptxImportReport } from './pptx-dialog.js';
 import { UpdateDialog, checkForUpdates } from './updates.js';
 import { t, N_, LANGUAGES } from './i18n.js';
+import { ReferencesModal, CitationPicker } from './references.js';
+import { VersionsModal } from './versions.js';
 
 export function ModalHost() {
   const st = useStore();
   const m = st.modal;
   if (!m) return null;
-  const C = { crop: CropDialog, unsaved: Unsaved, prompt: Prompt, choice: Choice, settings: Settings, shortcuts: Shortcuts, about: About, palette: Palette, media: MediaLibrary, themeBuilder: ThemeBuilder, chartData: ChartData, update: UpdateDialog, pptxExport: PptxExport, pptxImportReport: PptxImportReport }[m.type];
+  const C = { crop: CropDialog, unsaved: Unsaved, prompt: Prompt, choice: Choice, settings: Settings, shortcuts: Shortcuts, about: About, palette: Palette, media: MediaLibrary, themeBuilder: ThemeBuilder, chartData: ChartData, update: UpdateDialog, pptxExport: PptxExport, pptxImportReport: PptxImportReport, references: ReferencesModal, cite: CitationPicker, versions: VersionsModal }[m.type];
   return C ? html`<${C} ...${m.props} />` : null;
 }
 
@@ -110,6 +112,10 @@ function Settings() {
       <${Row}><${Toggle} value=${s.snap} label=${t('Snap to smart guides (hold Ctrl to disable)')} onChange=${(v) => updateSettings({ snap: v })} /><//>
       <${Row}><${Toggle} value=${s.showGrid} label=${t('Show grid and snap to it')} onChange=${(v) => updateSettings({ showGrid: v })} /><//>
       ${s.showGrid && html`<${Row} label=${t('Grid size')}><${NumberField} value=${s.gridSize} min=${4} max=${400} unit="px" onChange=${(v) => updateSettings({ gridSize: v })} /><//>`}
+      <h4>${t('Review')}</h4>
+      <${Row} label=${t('Your name in comments')}>
+        <input class="textfield" value=${s.commentAuthor || ''} placeholder=${state.doc?.deck.author || t('Your name')} onChange=${(e) => updateSettings({ commentAuthor: e.target.value.trim() })} />
+      <//>
       <h4>${t('Integrations')}</h4>
       <p class="ihint">${t('Optional online services for the Media Library. Keys are stored in your system keychain and never saved in presentations.')}</p>
       <${Integrations} />

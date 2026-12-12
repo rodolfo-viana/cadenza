@@ -2,7 +2,7 @@
 // make, and insert the one picked (or give it to the chart being edited).
 
 import { html, useEffect, useMemo, useRef, useState } from './lib.js';
-import { state, closeModal, apply, deck, currentSlide, toast } from './store.js';
+import { state, closeModal, apply, deck, currentSlide, toast, pageById } from './store.js';
 import { Modal, Button } from './ui.js';
 import { Select, Toggle } from './controls.js';
 import { Icon } from './icons.js';
@@ -145,7 +145,7 @@ export function ChartData({ target = null, kind = 'chart', source = false }) {
     if (el) {
       let stale = false;
       out = await apply(() => {
-        const current = deck().slides.find((s) => s.id === context.slideId)?.elements.find((e) => e.id === el.id);
+        const current = pageById(context.slideId)?.elements.find((e) => e.id === el.id);
         // Another edit or an Undo while the modal was open must not be replaced.
         if (!current || JSON.stringify(current.content) !== JSON.stringify(el.content)
           || JSON.stringify(current.dataSource) !== JSON.stringify(el.dataSource)) {

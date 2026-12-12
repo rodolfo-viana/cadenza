@@ -162,6 +162,20 @@
   line-height: 1.3;
 }
 
+/* ---- Citations and reference lists ---------------------------------------- */
+
+/* A citation is ordinary text; one whose key has no reference reads "key?". */
+.reveal .cz-cite-missing { font-weight: 600; }
+
+/* Each entry hangs from its label ([1]) or from its first line (author–year).
+   A list reads from the start of the line unless the box is given an alignment
+   (which Rust writes in the box's own style). */
+.reveal .cz-text:where(:not([style*="text-align"])) > .cz-refs { text-align: start; }
+.reveal .cz-text:where(:not(.cz-el)) .cz-ref { overflow-wrap: anywhere; }
+.reveal .cz-refs-numeric .cz-ref { padding-inline-start: 2.4em; text-indent: -2.4em; }
+.reveal .cz-refs-author .cz-ref { padding-inline-start: 1.4em; text-indent: -1.4em; }
+.reveal .cz-ref-n { display: inline-block; min-width: 2.4em; text-indent: 0; font-variant-numeric: tabular-nums; }
+
 /* Editor-only states (never produced for presentations). */
 .reveal .cz-placeholder { opacity: 0.38; }
 .reveal .cz-empty:empty::before { content: "\200b"; }

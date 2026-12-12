@@ -96,6 +96,7 @@ pub fn placeholder(importer: &mut Importer<'_>, mut el: Element, slide: usize, f
             },
             ..RichText::default()
         },
+        references: None,
     });
     importer.issue(slide, Some(&el.id), &feature, "unsupported-content", IssueDisposition::Placeholder, message);
     el
@@ -375,7 +376,7 @@ fn draw_nodes(
                 }
             }
             if is_text {
-                el.content = Content::Text(TextContent { text: rich });
+                el.content = Content::Text(TextContent { text: rich, references: None });
             } else {
                 let cap = |name| {
                     sources

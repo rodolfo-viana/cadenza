@@ -153,7 +153,7 @@ export async function applyFormat(ids = S.state.selection, selection = true) {
   if (!(await endAllEditing()) || S.state.doc?.docId !== brush.docId) return;
   const result = await S.apply(
     () => {
-      const elements = S.deck()?.slides.find((s) => s.id === slide)?.elements || [];
+      const elements = S.pageById(slide)?.elements || [];
       const updates = elements
         .filter((e) => ids.includes(e.id) && !e.locked)
         .map((e) => ({ id: e.id, patch: formatPatch(e, brush.snapshot) }))

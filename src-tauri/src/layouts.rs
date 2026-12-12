@@ -207,6 +207,15 @@ pub fn new_element(kind: &str, variant: &str, width: u32, height: u32) -> Elemen
         w: width as f64,
         h: height as f64,
     };
+    if kind == "references" {
+        // A text box that lists the works cited (see `citations`).
+        let mut el = text("body", "", f.font(22.0), "left");
+        el.name = "References".into();
+        if let Content::Text(t) = &mut el.content {
+            t.references = Some(Default::default());
+        }
+        return placed(el, f.rect(0.07, 0.28, 0.86, 0.6));
+    }
     let (w, h) = match kind {
         "text" => (f.w * 0.5, f.font(32.0) * 1.6),
         "shape" if variant == "line" => (f.w * 0.3, 24.0),

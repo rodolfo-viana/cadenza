@@ -35,6 +35,7 @@ export const PLACEHOLDERS = [
   N_('Vimeo video'),
   N_('Web page — set its address in the inspector'),
   N_('Rendering diagram…'),
+  N_('The works you cite appear here'),
 ];
 
 /**
@@ -96,7 +97,13 @@ export function postProcess(root) {
   }
 }
 
-const keyOf = (node) => node.getAttribute?.('data-cz-id') || (node.classList?.contains('cz-bg') ? '__bg' : null);
+// Objects a slide shows from its layout or master are keyed apart from its
+// own: they are drawn, never selected or edited there.
+const sharedKey = (node) => {
+  const id = node.getAttribute?.('data-cz-shared');
+  return id ? `shared:${id}` : null;
+};
+const keyOf = (node) => node.getAttribute?.('data-cz-id') || sharedKey(node) || (node.classList?.contains('cz-bg') ? '__bg' : null);
 
 function syncAttributes(target, source) {
   for (const { name } of [...target.attributes]) {

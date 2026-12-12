@@ -44,6 +44,15 @@ class ExtractionTests(unittest.TestCase):
         self.write("ui/js/example.js", "t('Slide {n}', {n: 2}); N_('Equation');")
         self.assertEqual([entry["key"] for entry in I18N.collect()], ["Equation", "Production message", "Slide {n}"])
 
+    def test_a_test_module_declared_at_the_top_does_not_hide_the_file(self):
+        self.write(
+            "src-tauri/src/mod.rs",
+            '#[cfg(test)]\n#[path = "cases.rs"]\nmod cases;\n#[cfg(test)]\nmod more;\n'
+            'outcome("Add Comment", None, vec![]);\n#[cfg(test)]\nmod tests {\n    n_("Test fixture");\n}\n',
+        )
+        self.write("src-tauri/src/pptx_import/mod.rs", 'n_("Kept");\n#[cfg(test)]\npub(crate) mod tests {\n    n_("Test fixture");\n}\n')
+        self.assertEqual([entry["key"] for entry in I18N.collect()], ["Add Comment", "Kept"])
+
 
 if __name__ == "__main__":
     unittest.main()

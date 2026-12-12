@@ -3,7 +3,7 @@
 import { html, render } from './lib.js';
 import { App } from './app.js';
 import { invoke, currentWindow, currentWebview } from './api.js';
-import { state, set, boot, toast, closeDocument, openPath, stepSlide } from './store.js';
+import { state, set, boot, toast, closeDocument, openPath, stepSlide, pageById } from './store.js';
 import { commandForKey } from './commands.js';
 import * as A from './actions.js';
 import { canvasApi, finishPath, cancelPath } from './canvas.js';
@@ -121,15 +121,19 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter' && state.selection.length === 1 && canvasApi.view) {
-    const el = state.doc.deck.slides.find((s) => s.id === state.slideId)?.elements.find((x) => x.id === state.selection[0]);
-    if (el && (el.content.kind === 'text' || (el.content.kind === 'shape' && el.content.shape !== 'line'))) {
+    const el = pageById(state.slideId)?.elements.find((x) => x.id === state.selection[0]);
+    if (el?.content.references) {
+      // A reference list is written by Cadenza: Enter opens its source.
+      e.preventDefault();
+      import('./references.js').then((m) => m.openReferences());
+    } else if (el && (el.content.kind === 'text' || (el.content.kind === 'shape' && el.content.shape !== 'line'))) {
       e.preventDefault();
       beginTextEdit(canvasApi.view, el, null, { selectAll: true });
     }
     return;
   }
   if (e.key === 'Tab' && state.focus === 'canvas' && !control) {
-    const slide = state.doc.deck.slides.find((s) => s.id === state.slideId);
+    const slide = pageById(state.slideId);
     if (!slide?.elements.length) return;
     e.preventDefault();
     const i = slide.elements.findIndex((x) => x.id === state.selection[0]);

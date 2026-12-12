@@ -46,6 +46,15 @@ pub struct Deck {
     /// Persistent, per-object interoperability losses reported by an importer.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub import_issues: Vec<ImportIssue>,
+    /// The works the presentation cites, see [`crate::citations`].
+    #[serde(skip_serializing_if = "crate::citations::Bibliography::is_default")]
+    pub bibliography: crate::citations::Bibliography,
+    /// The master and the layouts slides are made from, once the presentation
+    /// has layouts of its own (see [`crate::masters`]). Each is a slide that
+    /// is never presented. Empty: slides come from the built-in layouts and
+    /// share nothing.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub layouts: Vec<Slide>,
     pub slides: Vec<Slide>,
 }
 
@@ -105,6 +114,8 @@ impl Default for Deck {
             guides: Guides::default(),
             custom_theme: None,
             import_issues: Vec::new(),
+            bibliography: Default::default(),
+            layouts: Vec::new(),
             slides: Vec::new(),
         }
     }
@@ -146,14 +157,45 @@ impl Deck {
         self.slides.iter().position(|s| s.id == id)
     }
 
+    /// A master or layout, by id.
+    pub fn layout(&self, id: &str) -> Option<&Slide> {
+        self.layouts.iter().find(|s| s.id == id)
+    }
+
+    /// A slide, or a layout: both hold elements and are edited alike.
+    pub fn page(&self, id: &str) -> Option<&Slide> {
+        self.slide(id).or_else(|| self.layout(id))
+    }
+
+    pub fn page_mut(&mut self, id: &str) -> Option<&mut Slide> {
+        self.slides.iter_mut().chain(self.layouts.iter_mut()).find(|s| s.id == id)
+    }
+
+    /// Every slide, then every layout.
+    pub fn pages(&self) -> impl Iterator<Item = &Slide> {
+        self.slides.iter().chain(self.layouts.iter())
+    }
+
+    pub fn pages_mut(&mut self) -> impl Iterator<Item = &mut Slide> {
+        self.slides.iter_mut().chain(self.layouts.iter_mut())
+    }
+
     /// Repairs invariants that the UI or an old file might have broken:
     /// unique ids, a non-nested first slide, sane sizes and geometry.
     pub fn normalize(&mut self) {
+        self.normalize_pages();
+        self.bibliography.normalize();
+    }
+
+    /// [`Self::normalize`] but for the references: enough after a change
+    /// that left them as they were.
+    pub fn normalize_pages(&mut self) {
         self.format_version = FORMAT_VERSION;
         self.width = self.width.clamp(320, 7680);
         self.height = self.height.clamp(240, 4320);
         let mut seen = BTreeSet::new();
-        for slide in &mut self.slides {
+        // Layouts keep their ids (slides name them); a slide gives way.
+        for slide in self.layouts.iter_mut().chain(self.slides.iter_mut()) {
             if slide.id.is_empty() || !seen.insert(slide.id.clone()) {
                 slide.id = new_id("s");
                 seen.insert(slide.id.clone());
@@ -189,6 +231,8 @@ impl Deck {
         if let Some(first) = self.slides.first_mut() {
             first.nested = false;
         }
+        crate::masters::normalize(self);
+        crate::comments::normalize(self);
         let (w, h) = (self.width as f64, self.height as f64);
         let tidy = |v: &mut Vec<f64>, max: f64| {
             v.retain(|g| g.is_finite() && *g >= -max && *g <= max * 2.0);
@@ -214,9 +258,23 @@ impl Deck {
     }
 
     /// Names of every bundled asset currently used by the deck.
-    pub fn referenced_assets(&self) -> BTreeSet<String> {
+    /// The assets an audience is shown: the fonts, what the slides hold and
+    /// what they take from their layout and the master. A layout no slide
+    /// uses, and what a placeholder holds on its layout, are not among them.
+    pub fn presented_assets(&self) -> BTreeSet<String> {
         let mut out: BTreeSet<String> = self.web_fonts.iter().flat_map(crate::webfonts::WebFont::asset_refs).collect();
         for slide in &self.slides {
+            out.extend(slide.elements.iter().flat_map(Element::asset_refs).map(str::to_string));
+            let inherited = crate::masters::inherited(self, slide);
+            out.extend(inherited.background.asset_ref().map(str::to_string));
+            out.extend(inherited.shared.into_iter().flat_map(Element::asset_refs).map(str::to_string));
+        }
+        out
+    }
+
+    pub fn referenced_assets(&self) -> BTreeSet<String> {
+        let mut out: BTreeSet<String> = self.web_fonts.iter().flat_map(crate::webfonts::WebFont::asset_refs).collect();
+        for slide in self.pages() {
             out.extend(slide.asset_refs().into_iter().map(str::to_string));
         }
         out
@@ -226,7 +284,7 @@ impl Deck {
     /// switching to a color does not discard it from saved files or copies.
     pub fn retained_assets(&self) -> BTreeSet<String> {
         let mut out = self.referenced_assets();
-        for slide in &self.slides {
+        for slide in self.pages() {
             for name in [&slide.background.image, &slide.background.video] {
                 if crate::util::is_asset_ref(name) {
                     out.insert(name.clone());
@@ -239,7 +297,7 @@ impl Deck {
     /// Whether any slide uses a given element kind (used to decide which
     /// libraries an exported presentation needs).
     pub fn uses(&self, pred: impl Fn(&Content) -> bool) -> bool {
-        self.slides.iter().any(|s| s.elements.iter().any(|e| pred(&e.content)))
+        self.pages().any(|s| s.elements.iter().any(|e| pred(&e.content)))
     }
 }
 
@@ -315,7 +373,10 @@ pub struct Slide {
     pub nested: bool,
     /// Skipped during the presentation (`data-visibility="hidden"`).
     pub hidden: bool,
-    /// Layout the slide was created from (informational).
+    /// The layout the slide was made from. In a presentation with layouts of
+    /// its own it names one of [`Deck::layouts`], whose shared objects and
+    /// background the slide shows. For a layout: "master" when it shows the
+    /// master's, else "".
     pub layout: String,
     pub background: Background,
     /// Empty string means "use the deck default".
@@ -327,6 +388,12 @@ pub struct Slide {
     pub auto_slide: f64,
     /// Speaker notes (plain text, newlines preserved).
     pub notes: String,
+    /// Layouts: the name shown in the layout list.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Review comments, never presented or exported.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<crate::comments::Comment>,
     pub elements: Vec<Element>,
 }
 
@@ -343,6 +410,8 @@ impl Default for Slide {
             auto_animate: false,
             auto_slide: 0.0,
             notes: String::new(),
+            name: String::new(),
+            comments: Vec::new(),
             elements: Vec::new(),
         }
     }
@@ -359,9 +428,11 @@ impl Slide {
 
     /// Deep copy with fresh ids. Element `link`s are preserved so that
     /// Magic Move (reveal.js auto-animate) can match them across slides.
+    /// Comments stay with the slide they were made on.
     pub fn duplicate(&self) -> Slide {
         let mut copy = self.clone();
         copy.id = new_id("s");
+        copy.comments.clear();
         for el in &mut copy.elements {
             el.id = new_id("e");
         }
@@ -371,18 +442,32 @@ impl Slide {
 
     /// Names of the bundled assets this slide uses.
     pub fn asset_refs(&self) -> Vec<&str> {
-        let mut out = match self.background.kind.as_str() {
-            "image" => vec![self.background.image.as_str()],
-            "video" => vec![self.background.video.as_str()],
+        let mut out: Vec<&str> = self.background.asset_ref().into_iter().collect();
+        out.extend(self.elements.iter().flat_map(Element::asset_refs));
+        out
+    }
+}
+
+impl Background {
+    /// Name of the bundled picture or video the background shows, if any.
+    pub fn asset_ref(&self) -> Option<&str> {
+        let name = match self.kind.as_str() {
+            "image" => self.image.as_str(),
+            "video" => self.video.as_str(),
+            _ => return None,
+        };
+        crate::util::is_asset_ref(name).then_some(name)
+    }
+}
+
+impl Element {
+    /// Names of the bundled assets this object shows.
+    pub fn asset_refs(&self) -> Vec<&str> {
+        let mut out = match &self.content {
+            Content::Image(i) => vec![i.src.as_str()],
+            Content::Video(v) => vec![v.src.as_str(), v.poster.as_str()],
             _ => Vec::new(),
         };
-        for el in &self.elements {
-            match &el.content {
-                Content::Image(i) => out.push(&i.src),
-                Content::Video(v) => out.extend([v.src.as_str(), v.poster.as_str()]),
-                _ => {}
-            }
-        }
         out.retain(|s| crate::util::is_asset_ref(s));
         out
     }
@@ -483,7 +568,28 @@ pub struct Element {
     /// editing its cells or series never rewrites this original text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_source: Option<DataSource>,
+    /// In a layout: each slide made from the layout gets a copy of its own
+    /// to fill in. Other objects of a layout show on its slides as they are.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub placeholder: bool,
+    /// On a slide: the layout placeholder this object was made from, whose
+    /// position and style it follows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inherit: Option<Inherit>,
     pub content: Content,
+}
+
+/// The tie between a slide's object and a placeholder of its layout.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Inherit {
+    /// Id of the placeholder in the slide's layout.
+    pub from: String,
+    /// The object was moved, resized or rotated on its slide: it keeps that
+    /// when the layout changes.
+    pub own_geometry: bool,
+    /// The same for its style.
+    pub own_style: bool,
 }
 
 impl Default for Element {
@@ -506,6 +612,8 @@ impl Default for Element {
             build: Build::default(),
             action: Action::default(),
             data_source: None,
+            placeholder: false,
+            inherit: None,
             content: Content::Text(TextContent::default()),
         }
     }
@@ -793,6 +901,9 @@ impl Default for TextStyle {
 pub struct TextContent {
     #[serde(flatten)]
     pub text: RichText,
+    /// The box lists references instead of holding text of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub references: Option<crate::citations::ReferenceList>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

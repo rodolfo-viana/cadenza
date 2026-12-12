@@ -31,6 +31,7 @@ fn main() {
         mode: render::Mode::Editor,
         asset_url: &|name| format!("/tools/fixtures/{name}"),
         youtube_host: None,
+        cache: Default::default(),
     };
     let slides: Vec<_> = deck
         .slides

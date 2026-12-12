@@ -38,6 +38,9 @@ pub struct Settings {
     pub check_updates: bool,
     /// A version the person chose to skip: not offered at startup.
     pub skipped_update: String,
+    /// The name review comments are signed with; empty for the
+    /// presentation's author.
+    pub comment_author: String,
 }
 
 /// The teleprompter: a box in the presenter display that scrolls the current
@@ -112,6 +115,7 @@ impl Default for Settings {
             teleprompter: Teleprompter::default(),
             check_updates: true,
             skipped_update: String::new(),
+            comment_author: String::new(),
         }
     }
 }

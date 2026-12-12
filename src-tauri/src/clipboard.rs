@@ -99,7 +99,14 @@ impl Clipboard {
     }
 
     /// Snapshots the selection's media and the presentation's fonts.
-    pub fn capture(doc: &Document, selection: Selection, store: &Store) -> anyhow::Result<Self> {
+    pub fn capture(doc: &Document, mut selection: Selection, store: &Store) -> anyhow::Result<Self> {
+        // What reviewers wrote stays in the presentation: the selection goes
+        // to the system's clipboard as text, and from there anywhere.
+        if let Selection::Slides { slides } = &mut selection {
+            for slide in slides {
+                slide.comments.clear();
+            }
+        }
         let assets = doc.assets_dir();
         let present = |name: &String| assets.join(name).is_file();
         let copied = selection.deck(Vec::new());
@@ -423,6 +430,31 @@ mod tests {
             assert_eq!(doc.deck, before);
             assert!(doc.history.undo_label().is_none());
         }
+    }
+
+    #[test]
+    fn copied_slides_leave_their_comments_in_the_presentation() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path().join("clipboard"));
+        let mut doc = Document::new(dir.path(), crate::layouts::starter_deck("black", 1280, 720)).unwrap();
+        let slide = doc.deck.slides[0].id.clone();
+        let op: crate::ops::Op =
+            serde_json::from_value(json!({"op": "addComment", "slide": slide, "author": "Reviewer Two", "text": "Not for other eyes"})).unwrap();
+        doc.apply(op, None).unwrap();
+        assert_eq!(doc.deck.slides[0].comments.len(), 1);
+        let mut wire = String::new();
+        let selection = Selection::Slides {
+            slides: doc.deck.slides.clone(),
+        };
+        // What the system's clipboard is given.
+        Clipboard::copy(&doc, selection, &store, |text| {
+            wire = text;
+            Ok(())
+        })
+        .unwrap();
+        assert!(wire.starts_with("application/x-cadenza+json:"));
+        assert!(!wire.contains("Not for other eyes") && !wire.contains("Reviewer Two"), "{wire}");
+        assert_eq!(doc.deck.slides[0].comments.len(), 1, "the presentation keeps them");
     }
 
     #[test]

@@ -5,10 +5,15 @@
 //! exports and window management. The UI (in `ui/`) runs in the system
 //! webview and talks to it through the commands defined here.
 
+#[cfg(test)]
+mod authoring_tests;
+pub mod bibtex;
 pub mod browse;
 pub mod capture;
 pub mod chart;
+pub mod citations;
 pub mod clipboard;
+pub mod comments;
 pub mod custom_theme;
 pub mod document;
 #[cfg(test)]
@@ -21,6 +26,7 @@ pub mod groups;
 pub mod layouts;
 pub mod maps;
 pub mod markdown;
+pub mod masters;
 pub mod mathtext;
 pub mod media;
 pub mod model;
@@ -37,6 +43,7 @@ pub mod textchange;
 pub mod themes;
 pub mod updates;
 pub mod util;
+pub mod versions;
 pub mod webfonts;
 
 use std::collections::HashMap;
@@ -182,6 +189,97 @@ async fn read_data_file(path: String) -> CmdResult<String> {
         return Err("The file is too large to chart (over 20 MB).".into());
     }
     Ok(util::decode_text(&std::fs::read(&path).map_err(err)?))
+}
+
+/// A BibTeX file, as text.
+#[tauri::command]
+async fn references_read(path: String) -> CmdResult<String> {
+    let meta = std::fs::metadata(&path).map_err(err)?;
+    if meta.len() > bibtex::MAX_BYTES as u64 {
+        return Err("The file is too large for a reference list (over 8 MB).".into());
+    }
+    Ok(util::decode_text(&std::fs::read(&path).map_err(err)?))
+}
+
+/// Writes the presentation's references as a BibTeX file: all of them, or
+/// those with the given keys.
+#[tauri::command]
+fn references_export(window: Window, state: State<AppState>, doc_id: String, path: String, keys: Option<Vec<String>>) -> CmdResult<String> {
+    let text = state.with_doc_id(window.label(), &doc_id, |doc| {
+        let entries: Vec<citations::Reference> = doc
+            .deck
+            .bibliography
+            .entries
+            .iter()
+            .filter(|e| keys.as_ref().is_none_or(|keys| keys.contains(&e.key)))
+            .cloned()
+            .collect();
+        anyhow::ensure!(!entries.is_empty(), ops::n_("There are no references to export"));
+        Ok(bibtex::write(&entries))
+    })?;
+    let target = with_extension_once(PathBuf::from(path), "bib");
+    std::fs::write(&target, text).map_err(err)?;
+    Ok(target.to_string_lossy().to_string())
+}
+
+/// Keeps the presentation as it is now as a named version (see `versions`).
+#[tauri::command]
+fn version_save(window: Window, state: State<AppState>, doc_id: String, name: String) -> CmdResult<DocView> {
+    state.with_doc_id(window.label(), &doc_id, |doc| {
+        doc.save_version(&name)?;
+        Ok(doc.view(false, None))
+    })
+}
+
+#[tauri::command]
+fn version_rename(window: Window, state: State<AppState>, doc_id: String, id: String, name: String) -> CmdResult<DocView> {
+    state.with_doc_id(window.label(), &doc_id, |doc| {
+        doc.rename_version(&id, &name)?;
+        Ok(doc.view(false, None))
+    })
+}
+
+/// Deletes the versions with the given ids, or with `all` the whole history.
+/// A list that came out empty by mistake deletes nothing.
+#[tauri::command]
+fn version_delete(window: Window, state: State<AppState>, doc_id: String, ids: Vec<String>, all: Option<bool>) -> CmdResult<DocView> {
+    let all = all.unwrap_or(false);
+    state.with_doc_id(window.label(), &doc_id, |doc| {
+        anyhow::ensure!(all != ids.is_empty(), "version not found");
+        doc.delete_versions(if all { &[] } else { &ids })?;
+        Ok(doc.view(false, None))
+    })
+}
+
+/// Makes a version the current presentation, as one undo step. What it
+/// replaces is kept as a version first.
+#[tauri::command]
+fn version_restore(window: Window, state: State<AppState>, doc_id: String, id: String) -> CmdResult<DocView> {
+    state.with_doc_id(window.label(), &doc_id, |doc| {
+        let out = doc.restore_version(&id)?;
+        Ok(doc.view(true, Some(out)))
+    })
+}
+
+/// The slides of a version, rendered for the history's preview.
+#[tauri::command]
+fn version_preview(window: Window, state: State<AppState>, doc_id: String, id: String) -> CmdResult<Value> {
+    let (deck, assets) = state.with_doc_id(window.label(), &doc_id, |doc| Ok((doc.version_deck(&id)?, doc.assets_dir())))?;
+    let url = move |name: &str| document::file_url(&assets.join(name));
+    let ctx = Ctx {
+        mode: Mode::Editor,
+        asset_url: &url,
+        youtube_host: None,
+        cache: Default::default(),
+    };
+    let slides: Vec<render::SlideRender> = deck.slides.iter().map(|s| render::slide_for_editor(&deck, s, &ctx)).collect();
+    Ok(json!({
+        "css": render::deck_css(&deck, &ctx),
+        "themeHref": deck.theme_href().unwrap_or(""),
+        "slides": slides,
+        "width": deck.width,
+        "height": deck.height,
+    }))
 }
 
 /// Charts drawn `width` × `height` for the chart gallery (Chart from Data).
@@ -399,6 +497,7 @@ fn theme_preview(app: AppHandle, window: Window, state: State<AppState>, def: cu
         mode: Mode::Editor,
         asset_url: &url,
         youtube_host: None,
+        cache: Default::default(),
     };
     let slides: Vec<render::SlideRender> = deck.slides.iter().map(|s| render::slide_for_editor(&deck, s, &ctx)).collect();
     Ok(json!({ "css": render::deck_css(&deck, &ctx), "slides": slides, "width": deck.width, "height": deck.height }))
@@ -1286,6 +1385,7 @@ fn present_data(window: Window, state: State<AppState>, doc_id: Option<String>) 
         mode: Mode::Show,
         asset_url: &url,
         youtube_host: embed::host(),
+        cache: Default::default(),
     };
     let mut slides = Vec::new();
     for (h, group) in render::visible_groups(deck).iter().enumerate() {
@@ -1958,6 +2058,13 @@ fn run_editor(context: tauri::Context<tauri::Wry>) {
             map_regions,
             chart_previews,
             read_data_file,
+            references_read,
+            references_export,
+            version_save,
+            version_rename,
+            version_delete,
+            version_restore,
+            version_preview,
             settings_update,
             recent_list,
             recent_remove,

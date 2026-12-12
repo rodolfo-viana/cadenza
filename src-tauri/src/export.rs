@@ -179,8 +179,8 @@ pub fn export_folder(deck: &Deck, assets_dir: &Path, dir: &Path, read: UiReader)
     if dir.is_file() {
         return Err(not_a_folder());
     }
-    if let Some(missing) = MissingMedia::find(deck, assets_dir) {
-        return Err(MissingMedia { export: true, ..missing }.into());
+    if let Some(missing) = MissingMedia::for_export(deck, assets_dir) {
+        return Err(missing.into());
     }
     let stage = staging_path(dir)?;
     let result = write_folder(deck, assets_dir, &stage, read).and_then(|()| move_into(&stage, dir).with_context(|| format!("Cannot write {}", dir.display())));
@@ -195,6 +195,7 @@ fn write_folder(deck: &Deck, assets_dir: &Path, dir: &Path, read: UiReader) -> a
         mode: Mode::Export,
         asset_url: &url,
         youtube_host: None,
+        cache: Default::default(),
     };
     let linker = FolderLinker {
         used: RefCell::new(BTreeSet::new()),
@@ -224,7 +225,8 @@ fn write_folder(deck: &Deck, assets_dir: &Path, dir: &Path, read: UiReader) -> a
         fs::write(dest, bytes)?;
     }
 
-    let assets = deck.referenced_assets();
+    // What the slides show: a layout no slide uses takes nothing along.
+    let assets = deck.presented_assets();
     if !assets.is_empty() {
         fs::create_dir_all(dir.join("assets"))?;
     }
@@ -239,8 +241,8 @@ fn write_folder(deck: &Deck, assets_dir: &Path, dir: &Path, read: UiReader) -> a
 
 /// Exports a single self-contained HTML file.
 pub fn export_single(deck: &Deck, assets_dir: &Path, file: &Path, read: UiReader) -> anyhow::Result<()> {
-    if let Some(missing) = MissingMedia::find(deck, assets_dir) {
-        return Err(MissingMedia { export: true, ..missing }.into());
+    if let Some(missing) = MissingMedia::for_export(deck, assets_dir) {
+        return Err(missing.into());
     }
     let unreadable = RefCell::new(None);
     let url = |name: &str| -> String {
@@ -264,6 +266,7 @@ pub fn export_single(deck: &Deck, assets_dir: &Path, file: &Path, read: UiReader
         mode: Mode::Export,
         asset_url: &url,
         youtube_host: None,
+        cache: Default::default(),
     };
     let linker = InlineLinker {
         read,
@@ -388,6 +391,59 @@ mod tests {
             fs::rename(dir.path().join(gone), assets.join(gone)).unwrap();
             assert_eq!(snapshot(dir.path()), before);
         }
+    }
+
+    #[test]
+    fn media_only_a_layout_holds_is_in_no_export_and_stops_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let assets = dir.path().join("a");
+        fs::create_dir_all(&assets).unwrap();
+        fs::write(assets.join("abc.png"), b"PNG").unwrap();
+        fs::write(assets.join("0123456789abcdef0001.png"), b"LOGO").unwrap();
+        let mut deck = deck();
+        let op = |v: serde_json::Value| -> crate::ops::Op { serde_json::from_value(v).unwrap() };
+        let image = |name: &str| serde_json::json!({"content": {"src": name}});
+        crate::ops::apply(&mut deck, op(serde_json::json!({"op": "adoptLayouts"}))).unwrap();
+        // A logo every slide shows, a picture on a layout no slide uses and
+        // one in a placeholder (seen on the layout only): both gone.
+        for (page, name, placeholder) in [
+            ("master", "0123456789abcdef0001.png", false),
+            ("quote", "0123456789abcdef0002.png", false),
+            ("title", "0123456789abcdef0003.png", true),
+        ] {
+            let made = crate::ops::apply(
+                &mut deck,
+                op(serde_json::json!({"op": "addElement", "slide": page, "kind": "image", "props": image(name)})),
+            )
+            .unwrap();
+            let patch = serde_json::json!({"placeholder": placeholder});
+            crate::ops::apply(
+                &mut deck,
+                op(serde_json::json!({"op": "updateElements", "slide": page, "updates": [{"id": made.created[0], "patch": patch}]})),
+            )
+            .unwrap();
+        }
+        assert!(deck.layout("title").unwrap().elements.last().unwrap().placeholder);
+        // Saving needs them, and says where they are.
+        let missing = MissingMedia::find(&deck, &assets).unwrap();
+        assert!(missing.slides.is_empty(), "{:?}", missing.slides);
+        assert_eq!(missing.layouts.len(), 2);
+        assert!(MissingMedia::for_export(&deck, &assets).is_none());
+        // Exports go through, with the logo and without the others.
+        let site = dir.path().join("site");
+        let index = export_folder(&deck, &assets, &site, &fake_ui).unwrap();
+        assert!(fs::read_to_string(index).unwrap().contains("assets/0123456789abcdef0001.png"));
+        let copied: Vec<String> = fs::read_dir(site.join("assets"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(copied.len(), 2, "{copied:?}");
+        export_single(&deck, &assets, &dir.path().join("talk.html"), &fake_ui).unwrap();
+        // A logo that is gone stops the export, with something to read.
+        fs::remove_file(assets.join("0123456789abcdef0001.png")).unwrap();
+        let e = export_single(&deck, &assets, &dir.path().join("talk.html"), &fake_ui).unwrap_err();
+        assert!(e.to_string().starts_with("Cannot export: media is missing on these slides:"), "{e}");
     }
 
     #[test]

@@ -6,6 +6,7 @@
 //! deck.json        the Deck model (pretty-printed JSON)
 //! meta.json        application/version info
 //! assets/<name>    images, videos and other media, named by content hash
+//! versions/…       the version history, if any (see `versions`)
 //! ```
 //!
 //! Saving is atomic: the archive is written to a temporary file next to the
@@ -21,14 +22,84 @@ use anyhow::{Context, bail};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::model::{Deck, FORMAT_VERSION};
+use crate::model::{Deck, FORMAT_VERSION, Slide};
 use crate::util::{is_valid_asset_name, now_ms};
+use crate::versions::{self, VersionInfo};
 
 pub const EXTENSION: &str = "cadenza";
 const MAX_DECK_JSON: u64 = 64 * 1024 * 1024;
 
 /// Reads a package, extracting its assets into `assets_dir`.
 pub fn read(path: &Path, assets_dir: &Path) -> anyhow::Result<Deck> {
+    Ok(read_with_history(path, assets_dir, None)?.deck)
+}
+
+/// A package as read, with its version history.
+pub struct Opened {
+    pub deck: Deck,
+    pub history: Vec<VersionInfo>,
+    /// Versions the file lists that could not be read (damaged, missing or
+    /// beyond the limits): they are in no history, and the next save writes
+    /// the file without them. Whoever opens the file is told.
+    pub lost: usize,
+}
+
+/// The version history of a package, its decks extracted into `session`,
+/// and how many versions could not be read. A history that cannot be read
+/// is left out: the presentation opens anyway.
+fn read_history<R: Read + io::Seek>(zip: &mut ZipArchive<R>, session: &Path) -> (Vec<VersionInfo>, usize) {
+    const MAX_INDEX: u64 = 4 * 1024 * 1024;
+    let index = (|| -> Option<Vec<u8>> {
+        let entry = zip.by_name(&format!("{}/{}", versions::DIR, versions::INDEX)).ok()?;
+        if entry.size() > MAX_INDEX {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        entry.take(MAX_INDEX).read_to_end(&mut bytes).ok()?;
+        Some(bytes)
+    })();
+    let list = index.map(|bytes| versions::parse_index(&bytes)).unwrap_or_default();
+    if list.is_empty() {
+        return (Vec::new(), 0);
+    }
+    if fs::create_dir_all(session.join(versions::DIR)).is_err() {
+        return (Vec::new(), list.len());
+    }
+    let listed = list.len();
+    let mut kept = Vec::new();
+    // What the history may take of the disk, whatever the file says: a few
+    // kilobytes of archive can hold gigabytes of blank JSON.
+    let mut total = 0u64;
+    for mut version in list {
+        let dest = versions::file(session, &version.id);
+        let extracted = (|| -> anyhow::Result<u64> {
+            let mut entry = zip.by_name(&format!("{}/{}.json", versions::DIR, version.id))?;
+            let size = entry.size();
+            anyhow::ensure!(size <= versions::MAX_BYTES && total + size <= versions::MAX_TOTAL, "too large");
+            let mut out = BufWriter::new(File::create(&dest)?);
+            anyhow::ensure!(io::copy(&mut (&mut entry).take(size), &mut out)? == size, "damaged");
+            out.flush()?;
+            Ok(size)
+        })();
+        match extracted {
+            Ok(size) => {
+                total += size;
+                version.bytes = size;
+                kept.push(version);
+            }
+            Err(_) => {
+                let _ = fs::remove_file(&dest);
+            }
+        }
+    }
+    let _ = versions::write_index(session, &kept);
+    let lost = listed - kept.len();
+    (kept, lost)
+}
+
+/// Reads a package like [`read`] and, when `session` is given, also its
+/// version history (see `versions`), kept in that folder.
+pub fn read_with_history(path: &Path, assets_dir: &Path, session: Option<&Path>) -> anyhow::Result<Opened> {
     let file = File::open(path).with_context(|| format!("Cannot open {}", path.display()))?;
     let mut zip = ZipArchive::new(BufReader::new(file)).context("This file is not a Cadenza presentation")?;
     let mut deck: Deck = {
@@ -42,9 +113,11 @@ pub fn read(path: &Path, assets_dir: &Path) -> anyhow::Result<Deck> {
         migrate(value)?
     };
     fs::create_dir_all(assets_dir)?;
-    // Only the media the deck uses: anything else in the archive would take
-    // disk space (and time) for nothing.
-    let wanted = deck.retained_assets();
+    let (history, lost) = session.map(|session| read_history(&mut zip, session)).unwrap_or_default();
+    // Only the media the deck and its versions use: anything else in the
+    // archive would take disk space (and time) for nothing.
+    let mut wanted = deck.retained_assets();
+    wanted.extend(versions::assets(&history));
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i)?;
         if entry.is_dir() {
@@ -73,11 +146,11 @@ pub fn read(path: &Path, assets_dir: &Path) -> anyhow::Result<Deck> {
     }
     deck.normalize();
     crate::sanitize::deck(&mut deck);
-    Ok(deck)
+    Ok(Opened { deck, history, lost })
 }
 
 /// Upgrades older documents. Version 1 is the first format.
-fn migrate(value: serde_json::Value) -> anyhow::Result<Deck> {
+pub(crate) fn migrate(value: serde_json::Value) -> anyhow::Result<Deck> {
     let version = value.get("formatVersion").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
     if version > FORMAT_VERSION {
         bail!("This presentation was created by a newer version of Cadenza (format {version}). Please update Cadenza.");
@@ -93,6 +166,8 @@ pub struct MissingMedia {
     pub slides: Vec<usize>,
     /// Embedded fonts whose files are missing.
     pub fonts: Vec<String>,
+    /// Names of layouts no slide uses that use missing media.
+    pub layouts: Vec<String>,
     /// Found by an export rather than a save; the message says so.
     pub export: bool,
 }
@@ -100,12 +175,35 @@ pub struct MissingMedia {
 impl MissingMedia {
     pub(crate) fn find(deck: &Deck, assets_dir: &Path) -> Option<Self> {
         let missing = |name: &str| !assets_dir.join(name).is_file();
+        let lacks = |s: &Slide| s.asset_refs().into_iter().any(missing);
+        // A slide shows the media of its layout and of the master: their
+        // background and what they share. What a placeholder holds is seen
+        // on the layout only.
+        let shared = |l: &Slide| {
+            l.background.asset_ref().is_some_and(missing)
+                || l.elements
+                    .iter()
+                    .filter(|e| !e.placeholder)
+                    .flat_map(crate::model::Element::asset_refs)
+                    .any(missing)
+        };
+        let broken: Vec<&str> = deck.layouts.iter().filter(|l| shared(l)).map(|l| l.id.as_str()).collect();
+        let shows = |s: &Slide, layout: &str| {
+            crate::masters::layout_of(deck, s).is_some_and(|l| l.id == layout || (l.layout == layout && layout == crate::masters::MASTER))
+        };
         let slides: Vec<usize> = deck
             .slides
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.asset_refs().into_iter().any(missing))
+            .filter(|(_, s)| lacks(s) || broken.iter().any(|layout| shows(s, layout)))
             .map(|(i, _)| i + 1)
+            .collect();
+        // Layouts whose missing media no slide points at.
+        let layouts: Vec<String> = deck
+            .layouts
+            .iter()
+            .filter(|l| lacks(l) && !(shared(l) && deck.slides.iter().any(|s| shows(s, &l.id))))
+            .map(|l| l.name.clone())
             .collect();
         let fonts: Vec<String> = deck
             .web_fonts
@@ -113,7 +211,24 @@ impl MissingMedia {
             .filter(|f| f.asset_refs().iter().any(|n| missing(n)))
             .map(|f| f.family.clone())
             .collect();
-        (!slides.is_empty() || !fonts.is_empty()).then_some(Self { slides, fonts, export: false })
+        (!slides.is_empty() || !fonts.is_empty() || !layouts.is_empty()).then_some(Self {
+            slides,
+            fonts,
+            layouts,
+            export: false,
+        })
+    }
+
+    /// What stops an export: media the slides show and fonts. Media that
+    /// only a layout holds is in no export.
+    pub(crate) fn for_export(deck: &Deck, assets_dir: &Path) -> Option<Self> {
+        Self::find(deck, assets_dir)
+            .filter(|m| !m.slides.is_empty() || !m.fonts.is_empty())
+            .map(|m| Self {
+                layouts: Vec::new(),
+                export: true,
+                ..m
+            })
     }
 
     /// The explanation shown to the user, translated with `text`.
@@ -133,6 +248,14 @@ impl MissingMedia {
                 )
             };
             parts.push(template.replace("{slides}", &list));
+        }
+        // Layouts no slide uses are in no export: only saving needs them.
+        if !self.layouts.is_empty() && !self.export {
+            let template = crate::tr(
+                &text,
+                "Cannot save: media is missing in these layouts: {layouts}. Replace or delete it, then save again.",
+            );
+            parts.push(template.replace("{layouts}", &self.layouts.join(", ")));
         }
         if !self.fonts.is_empty() {
             let list = self.fonts.join(", ");
@@ -164,6 +287,12 @@ impl std::error::Error for MissingMedia {}
 /// Writes a package atomically. Only assets referenced by the deck are
 /// included, so files never accumulate unused media.
 pub fn write(path: &Path, deck: &Deck, assets_dir: &Path) -> anyhow::Result<()> {
+    write_with_history(path, deck, assets_dir, None)
+}
+
+/// Writes a package like [`write`], with the version history kept in a
+/// session folder (see `versions`) and the media its versions use.
+pub fn write_with_history(path: &Path, deck: &Deck, assets_dir: &Path, history: Option<(&Path, &[VersionInfo])>) -> anyhow::Result<()> {
     if let Some(missing) = MissingMedia::find(deck, assets_dir) {
         return Err(missing.into());
     }
@@ -199,8 +328,19 @@ pub fn write(path: &Path, deck: &Deck, assets_dir: &Path) -> anyhow::Result<()> 
         });
         zip.write_all(serde_json::to_string_pretty(&meta)?.as_bytes())?;
 
+        // Versions whose deck is still there, with what they use.
+        let history: Vec<(&VersionInfo, PathBuf)> = history
+            .map(|(session, list)| {
+                list.iter()
+                    .map(|v| (v, versions::file(session, &v.id)))
+                    .filter(|(_, file)| file.is_file())
+                    .collect()
+            })
+            .unwrap_or_default();
         let required = deck.referenced_assets();
-        for name in deck.retained_assets() {
+        let mut names = deck.retained_assets();
+        names.extend(history.iter().flat_map(|(v, _)| v.assets.iter().cloned()));
+        for name in names {
             let src = assets_dir.join(&name);
             if !required.contains(&name) && !src.is_file() {
                 continue;
@@ -213,6 +353,15 @@ pub fn write(path: &Path, deck: &Deck, assets_dir: &Path) -> anyhow::Result<()> 
             );
             zip.start_file(format!("assets/{name}"), if compressible { deflate } else { store })?;
             io::copy(&mut f, &mut zip)?;
+        }
+        if !history.is_empty() {
+            let index: Vec<&VersionInfo> = history.iter().map(|(v, _)| *v).collect();
+            zip.start_file(format!("{}/{}", versions::DIR, versions::INDEX), deflate)?;
+            zip.write_all(&serde_json::to_vec_pretty(&index)?)?;
+            for (version, file) in &history {
+                zip.start_file(format!("{}/{}.json", versions::DIR, version.id), deflate)?;
+                io::copy(&mut File::open(file).context("Cannot read the version history")?, &mut zip)?;
+            }
         }
         let mut inner = zip.finish()?;
         inner.flush()?;

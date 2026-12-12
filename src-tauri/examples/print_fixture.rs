@@ -80,6 +80,7 @@ fn main() {
         mode: render::Mode::Export,
         asset_url: &|name| format!("/tools/fixtures/{name}"),
         youtube_host: None,
+        cache: Default::default(),
     };
     println!(
         "{}",

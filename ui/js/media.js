@@ -5,7 +5,7 @@
 import { html, useEffect, useRef, useState } from './lib.js';
 import { Icon } from './icons.js';
 import { invoke, opener } from './api.js';
-import { state, set, apply, closeModal, toast, deck } from './store.js';
+import { state, set, apply, closeModal, toast, deck, pageById } from './store.js';
 import { Modal, Button } from './ui.js';
 import { Toggle } from './controls.js';
 import * as A from './actions.js';
@@ -435,7 +435,7 @@ function attribution(it) {
 
 async function addCredit(imageId, it, target) {
   if (state.doc?.docId !== target.docId) return;
-  const s = deck().slides.find((slide) => slide.id === target.slideId);
+  const s = pageById(target.slideId);
   const img = s?.elements.find((e) => e.id === imageId);
   if (!img) return;
   const d = deck();

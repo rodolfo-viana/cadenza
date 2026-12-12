@@ -102,6 +102,32 @@ impl Exports {
     }
 }
 
+/// The deck as PowerPoint can take it: each slide with what its layout and
+/// the master share, citations and reference lists written out as text, and
+/// no review comments.
+fn portable(deck: &crate::model::Deck) -> crate::model::Deck {
+    let mut out = crate::masters::flatten(&crate::citations::resolve(deck));
+    crate::comments::strip(&mut out);
+    // The export is drawn as the editor draws it, and the editor shows a
+    // prompt where a presentation shows nothing: those stay out of the file.
+    for slide in &mut out.slides {
+        slide.elements.retain(|el| !only_a_prompt(el));
+    }
+    out
+}
+
+/// What the editor draws only as a prompt ("Slide title", "Double-click to
+/// choose an image") and a presentation leaves out.
+fn only_a_prompt(el: &crate::model::Element) -> bool {
+    use crate::model::Content;
+    match &el.content {
+        Content::Text(t) => t.text.is_empty(),
+        Content::Image(i) => i.src.is_empty(),
+        Content::Video(v) => v.src.trim().is_empty(),
+        _ => false,
+    }
+}
+
 /// Snapshot while the document lock still pins its session. Hard links avoid
 /// copying large local media; replacing/deleting originals cannot change them.
 #[tauri::command]
@@ -113,7 +139,7 @@ pub fn pptx_begin_export(window: Window, state: State<AppState>, doc_id: String)
         let job = Arc::new(Job {
             id,
             owner: window.label().into(),
-            deck: doc.deck.clone(),
+            deck: portable(&doc.deck),
             assets,
         });
         for name in job.deck.retained_assets() {
@@ -130,6 +156,7 @@ pub fn pptx_begin_export(window: Window, state: State<AppState>, doc_id: String)
         mode: render::Mode::Editor,
         asset_url: &url,
         youtube_host: None,
+        cache: Default::default(),
     };
     let slides: Vec<_> = job
         .deck
@@ -244,6 +271,7 @@ pub fn pptx_capture_data(window: Window, state: State<AppState>) -> CmdResult<Va
         mode: render::Mode::Editor,
         asset_url: &url,
         youtube_host: None,
+        cache: Default::default(),
     };
     let rendered = render::slide_for_editor(&job.deck, slide, &ctx);
     Ok(
@@ -466,6 +494,41 @@ mod tests {
         }
         assert!(crop_capture(b"not a png", &bounds()).is_err());
     }
+    #[test]
+    fn prompts_of_what_was_left_empty_stay_out_of_the_export() {
+        use crate::model::Content;
+        let mut deck = Deck::default();
+        deck.slides.push(crate::layouts::new_slide("title", deck.width, deck.height));
+        let apply = |deck: &mut Deck, op: Value| crate::ops::apply(deck, serde_json::from_value(op).unwrap()).unwrap();
+        apply(&mut deck, json!({"op": "adoptLayouts"}));
+        apply(&mut deck, json!({"op": "addSlide", "layout": "image-text"}));
+        let slide = deck.slides[1].id.clone();
+        apply(&mut deck, json!({"op": "addElement", "slide": slide, "kind": "references"}));
+        apply(&mut deck, json!({"op": "addElement", "slide": slide, "kind": "video"}));
+        let is_title = |e: &&crate::model::Element| matches!(&e.content, Content::Text(t) if t.text.style.role == "title");
+        let title = deck.slides[1].elements.iter().find(is_title).unwrap().id.clone();
+        apply(
+            &mut deck,
+            json!({"op": "updateElements", "slide": slide, "updates": [{"id": title, "patch": {"content": {"html": "<p>Results</p>"}}}]}),
+        );
+        // In the editor: the title, and prompts for the image, the list (in
+        // the place of the empty text) and the video.
+        assert_eq!(deck.slides[1].elements.len(), 4);
+
+        let out = portable(&deck);
+        // The title slide was left as it came: nothing of it but its background.
+        assert!(
+            out.slides[0].elements.is_empty(),
+            "{:?}",
+            out.slides[0].elements.iter().map(|e| &e.name).collect::<Vec<_>>()
+        );
+        let kept = &out.slides[1].elements;
+        assert_eq!(kept.len(), 1);
+        assert!(matches!(&kept[0].content, Content::Text(t) if t.text.html == "<p>Results</p>"));
+        // The document itself is untouched.
+        assert_eq!(deck.slides[1].elements.len(), 4);
+    }
+
     #[test]
     fn export_job_pins_assets_until_last_reference_is_released() {
         let root = tempfile::tempdir().unwrap();

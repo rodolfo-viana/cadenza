@@ -36,7 +36,7 @@ pub fn apply(deck: &mut Deck, changes: Vec<TextChange>) -> anyhow::Result<()> {
             seen.insert((change.slide.clone(), change.element.clone(), change.target)),
             "duplicate text replacement"
         );
-        let slide = deck.slide_mut(&change.slide).ok_or_else(|| anyhow::anyhow!("slide not found"))?;
+        let slide = deck.page_mut(&change.slide).ok_or_else(|| anyhow::anyhow!("slide not found"))?;
         let value = match change.target {
             TextField::Notes => {
                 anyhow::ensure!(change.element.is_none(), "invalid text replacement target");

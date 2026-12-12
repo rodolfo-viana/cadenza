@@ -33,6 +33,11 @@ JS_PATTERNS = [
 TN = re.compile(r"(?<![\w.$])tn\(\s*" + STR + r"\s*,\s*" + STR)
 HTML = re.compile(r'data-i18n(?:-[a-z]+)?="([^"]+)"')
 
+# Rust: a test module written in the file ends its interface strings. The
+# declaration of one kept in another file (`#[cfg(test)] mod tests;`, often
+# at the top) ends nothing.
+RS_INLINE_TESTS = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{")
+
 # Rust: static strings that reach the interface.
 RS_PATTERNS = [
     re.compile(r'(?:Err|ok_or|bail!|anyhow!|context)\(\s*"((?:[^"\\]|\\.)*)"\s*\)'),
@@ -86,7 +91,7 @@ def collect() -> list[dict]:
     for f in sorted(rust_root.rglob("*.rs")):
         where = f.relative_to(rust_root).as_posix()
         src = f.read_text()
-        src = src.split("#[cfg(test)]")[0]
+        src = RS_INLINE_TESTS.split(src)[0]
         for pat in RS_PATTERNS:
             for m in pat.finditer(src):
                 s = rust_unescape(m.group(1))

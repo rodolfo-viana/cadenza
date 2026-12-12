@@ -35,7 +35,7 @@ async function harness(invoke = async () => {}) {
   const stubs = {
     'lib.js': { useLayoutEffect() {}, useReducer() {} },
     'api.js': { invoke: transport, dialog: {}, events: {}, currentWindow: () => ({ setTitle: async () => {} }), getAllWindows: async () => [], FILE_FILTER: [] },
-    'i18n.js': { t: (s) => s, language: () => 'en', setLanguage: async () => {} },
+    'i18n.js': { t: (s) => s, tn: (one, other, n) => (n === 1 ? one : other), language: () => 'en', setLanguage: async () => {} },
   };
   const modules = new Map();
   function load(name) {

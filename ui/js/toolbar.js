@@ -31,6 +31,8 @@ function appMenu() {
     '-',
     cmd('file.save'),
     cmd('file.saveAs'),
+    cmd('file.saveVersion'),
+    cmd('file.versions'),
     '-',
     cmd('file.importMd'),
     cmd('file.importPptx'),
@@ -39,6 +41,10 @@ function appMenu() {
       icon: 'share',
       children: [cmd('file.exportFolder'), cmd('file.exportSingle'), cmd('file.exportPdf'), cmd('file.exportPptx')],
     },
+    '-',
+    cmd('doc.references'),
+    state.layoutMode ? cmd('layout.done') : cmd('layout.edit'),
+    cmd('comment.add'),
     '-',
     cmd('app.palette'),
     cmd('edit.find'),
@@ -93,6 +99,10 @@ function textMenu() {
     { label: t('Body Text'), icon: 'pilcrow', run: () => A.insertText('body') },
     { label: t('Caption'), icon: 'type', run: () => A.insertText('caption') },
     { label: t('Quote'), icon: 'quote', run: () => A.insertText('quote') },
+    '-',
+    cmd('insert.citation'),
+    cmd('insert.references'),
+    cmd('doc.references'),
   ];
 }
 
@@ -240,6 +250,7 @@ export function Toolbar() {
       <${ToolButton} icon="paintbrush" label=${t('Format')} active=${settings().showInspector && st.tab === 'format'} onClick=${() => tab('format')} />
       <${ToolButton} icon="sparkles" label=${t('Animate')} active=${settings().showInspector && st.tab === 'animate'} onClick=${() => tab('animate')} />
       <${ToolButton} icon="file-text" label=${t('Document')} active=${settings().showInspector && st.tab === 'document'} onClick=${() => tab('document')} />
+      <${ToolButton} icon="message-square" label=${t('Comments')} title=${t('Comments')} active=${settings().showInspector && st.tab === 'comments'} onClick=${() => tab('comments')} />
     </div>
   </header>`;
 }

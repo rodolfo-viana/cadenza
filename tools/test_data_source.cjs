@@ -34,7 +34,8 @@ async function modal(element = null, overrides = {}) {
         if (value) applied.push(clone(value));
         return overrides.failedApply ? null : value;
       },
-      deck: () => document, currentSlide: () => slide, toast: (...args) => notices.push(args), openModal() {},
+      deck: () => document, currentSlide: () => slide, pageById: (id) => document.slides.find((s) => s.id === id) || null,
+      toast: (...args) => notices.push(args), openModal() {},
     },
     'ui.js': { Modal() {}, Button() {} },
     'controls.js': { Select() {}, Toggle() {}, Section() {} },

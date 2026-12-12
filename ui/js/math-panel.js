@@ -1,6 +1,6 @@
 // Equation editing is separate from the generic element property panels.
 import { html, useEffect, useLayoutEffect, useRef, useState } from './lib.js';
-import { state, apply } from './store.js';
+import { state, apply, pageById } from './store.js';
 import { Section, Row, Hint, Segmented, TextField, NumberField, ColorField, Toggle } from './controls.js';
 import { t } from './i18n.js';
 import { createMathEditor } from './math-editor.js';
@@ -46,7 +46,7 @@ function EquationPanel({ els }) {
     return editor.current.setDraft(value, history ? null : historyKey('latex'));
   };
   const set_ = (patch, key, live) => apply(() => {
-    const slide = state.doc?.deck.slides.find((s) => s.id === target.slide);
+    const slide = pageById(target.slide);
     const updates = target.ids.filter((id) => slide?.elements.some((e) => e.id === id && e.content.kind === 'math'))
       .map((id) => ({ id, patch: { content: patch } }));
     return updates.length ? { op: 'updateElements', slide: target.slide, updates } : null;

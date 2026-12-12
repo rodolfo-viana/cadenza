@@ -1,0 +1,115 @@
+/* References, layouts, review comments and version history (interface only:
+   what slides show of them is styled in content.css). */
+
+/* Text that ends in an ellipsis inside a flex row (a flex row's own text does not). */
+.clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- References ---------------------------------------------------------- */
+.refs-modal { height: min(720px, calc(100vh - 60px)); }
+.refs-modal .modal-body,
+.cite-modal .modal-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+.refs-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.refs-search { position: relative; flex: 1; min-width: 180px; }
+.refs-search svg { position: absolute; inset-inline-start: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.refs-search .textfield { padding-inline-start: 30px; }
+.refs-style { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.refs-missing { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--text); font-size: 12px; }
+.refs-missing svg { flex: none; color: var(--danger); }
+.refs-list { flex: 1; min-height: 120px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; background: var(--input); }
+.ref-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.ref-row:last-child { border-bottom: 0; }
+.ref-used { flex: none; width: 34px; text-align: center; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.ref-used.cited { color: var(--accent); font-weight: 600; }
+.ref-main { flex: 1; min-width: 0; }
+.ref-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ref-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.ref-key { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 11.5px; user-select: text; -webkit-user-select: text; }
+.refs-empty { padding: 28px 20px; text-align: center; }
+.refs-empty p { margin: 0 0 6px; }
+.ref-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.ref-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ref-field.wide { grid-column: 1 / -1; }
+.ref-field > span { color: var(--text-2); font-size: 12px; }
+.ref-field .select { width: 100%; }
+
+.cite-modal { height: min(600px, calc(100vh - 60px)); }
+.cite-list .ref-row { cursor: pointer; }
+.cite-list .ref-row.active { background: var(--hover); }
+.cite-list .ref-row.picked { background: var(--accent-soft); }
+.cite-list input[type='checkbox'] { flex: none; accent-color: var(--accent); }
+.cite-options { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.cite-options .ref-field { width: 180px; }
+.cite-source { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+
+/* ---- Layouts -------------------------------------------------------------- */
+.nav-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--accent-soft); font-weight: 600; font-size: 12.5px; }
+.nav-head > span { display: inline-flex; align-items: center; gap: 6px; }
+.nav-done { height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.nav-done:hover { background: var(--accent-hover); }
+.thumb-name { max-width: 164px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 11.5px; }
+.navigator.layouts .thumb-num { width: 4px; }
+/* Above the layout's name, on its picture. */
+.navigator.layouts .thumb-badges { bottom: 24px; }
+.navigator.layouts .thumb:first-child { margin-bottom: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); border-end-start-radius: 0; border-end-end-radius: 0; }
+.layout-flag { position: absolute; display: flex; justify-content: center; pointer-events: none; }
+.layout-banner { display: flex; align-items: center; gap: 8px; max-width: 100%; height: 30px; padding: 0 5px 0 10px; border-radius: 8px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); font-size: 12px; pointer-events: auto; white-space: nowrap; }
+.layout-banner svg { flex: none; color: var(--accent); }
+.lb-name { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.lb-note { min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.layout-banner .btn { height: 22px; flex: none; }
+.layout-opt .preview-frame { box-shadow: 0 0 0 1px var(--border-strong); }
+.layout-edit { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 7px; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.layout-edit:hover { color: var(--text); }
+.inherit-note { display: flex; align-items: center; gap: 6px; margin: 0 14px 10px; padding: 6px 8px; border-radius: 7px; background: var(--panel-2); color: var(--text-2); font-size: 11.5px; line-height: 1.35; }
+.inherit-note svg { flex: none; color: var(--accent); }
+.inherit-note > span { flex: 1; min-width: 0; }
+.inherit-note .btn { flex: none; }
+
+/* ---- Comments ------------------------------------------------------------- */
+.tab.compact { flex: none; width: 40px; }
+.tab-badge { flex: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
+.comments { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+.comment-name { display: flex; align-items: center; gap: 8px; }
+.comment-name > span { flex: none; }
+.comment-name .textfield { flex: 1; min-width: 0; }
+.comment-composer { display: flex; flex-direction: column; gap: 6px; }
+.comment { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--panel); }
+.comment.focused { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.comment.resolved { opacity: 0.62; }
+.comment-target { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; max-width: 100%; padding: 2px 7px; border: 0; border-radius: 99px; background: var(--panel-2); color: var(--text-2); font: inherit; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.comment-target:disabled { cursor: default; }
+.comment-target:not(:disabled):hover { color: var(--text); background: var(--hover); }
+.comment-head { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.comment-author { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.comment-time { flex: none; color: var(--muted); font-size: 11px; }
+.comment-head .icon-btn { width: 20px; height: 20px; opacity: 0; }
+.comment:hover .comment-head .icon-btn,
+.comment-head .icon-btn:focus-visible { opacity: 1; }
+.comment-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; user-select: text; -webkit-user-select: text; }
+.comment-reply { display: flex; flex-direction: column; gap: 4px; padding-inline-start: 10px; border-inline-start: 2px solid var(--border-strong); }
+.comment-others { display: flex; flex-direction: column; gap: 2px; }
+.comment-jump { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 12px; text-align: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comment-jump:hover { background: var(--hover); color: var(--text); }
+/* Beside the corner, clear of the selection handle on it. */
+.comment-pin { position: absolute; display: inline-flex; align-items: center; gap: 3px; height: 20px; min-width: 20px; padding: 0 5px; margin: -24px 0 0 8px; border: 0; border-radius: 10px 10px 10px 2px; background: #f5b83d; color: #1c1d24; font-size: 10.5px; font-weight: 600; line-height: 1; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); pointer-events: auto; cursor: pointer; z-index: 3; }
+.comment-pin.on-slide { margin: 0; }
+.comment-pin:hover { filter: brightness(1.08); }
+.thumb-badges .badge-comments { display: inline-flex; align-items: center; gap: 2px; width: auto; padding: 0 4px; background: #f5b83d; color: #1c1d24; font-size: 10.5px; font-weight: 600; }
+
+/* ---- Version history ------------------------------------------------------ */
+.versions-modal { height: min(760px, calc(100vh - 60px)); }
+.versions-modal .modal-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+.versions { display: flex; gap: 14px; flex: 1; min-height: 0; }
+.versions-list { width: 300px; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-inline-end: 4px; }
+.version { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.version:hover { background: var(--hover); }
+.version.active { background: var(--accent-soft); border-color: var(--accent); }
+.version:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.version-name { display: flex; align-items: center; gap: 6px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.version-name svg { flex: none; color: var(--accent); }
+.version.auto .version-name { font-weight: 500; color: var(--text-2); }
+.version.auto .version-name svg { color: var(--muted); }
+.version-meta { color: var(--muted); font-size: 11.5px; }
+.versions-preview { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--canvas); }
+.version-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.version-preview { align-self: center; flex: none; }

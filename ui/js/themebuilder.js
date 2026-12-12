@@ -128,7 +128,8 @@ export function themeMenu(e, def) {
 // Preview
 // ---------------------------------------------------------------------------
 
-function previewDoc(p, width) {
+/** A page that shows rendered slides (`p.slides`) one below the other, `width` wide. */
+export function previewDoc(p, width) {
   const s = width / p.width;
   // The frame paints its own background; match the canvas behind it.
   const canvas = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || 'transparent';
@@ -145,6 +146,7 @@ function previewDoc(p, width) {
     )
     .join('');
   return `<!doctype html><html><head><meta charset="utf-8">
+    ${p.themeHref ? `<link rel="stylesheet" href="${escapeHtml(p.themeHref)}">` : ''}
     <link rel="stylesheet" href="css/content.css"><link rel="stylesheet" href="css/editor-slide.css">
     <style>${p.css.replace(/<\/style/gi, '<\\/style')}</style>
     <style>html,body{margin:0;background:${canvas};overflow:hidden}

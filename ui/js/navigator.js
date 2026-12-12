@@ -4,12 +4,13 @@
 import { html, useLayoutEffect, useRef, useState, useEffect } from './lib.js';
 import { Icon } from './icons.js';
 import { SlideView } from './slideview.js';
-import { state, set, useStore, goToSlide, openMenu, play } from './store.js';
+import { state, set, useStore, goToSlide, openMenu, play, pages, slideLayouts, exitLayoutMode } from './store.js';
 import * as A from './actions.js';
 import { item } from './commands.js';
 import { Popover } from './controls.js';
 import { cls, trackPointer } from './util.js';
 import { t, tn } from './i18n.js';
+import { layoutMenu, layoutName, newLayout, slidesShowing } from './masters.js';
 
 const THUMB_W = 164;
 
@@ -36,7 +37,10 @@ export function SlidePreview({ render, deck, width, class: extra }) {
 export function Navigator() {
   const st = useStore();
   const deck = st.doc.deck;
-  const slides = deck.slides;
+  // Among the layouts the list shows them (the master first) in place of
+  // the slides: one at a time, in their own order.
+  const layouts = st.layoutMode;
+  const slides = pages(deck, layouts);
   const listRef = useRef();
   const anchor = useRef(null);
   const [drop, setDrop] = useState(null);
@@ -69,6 +73,11 @@ export function Navigator() {
   function onThumbDown(e, slide, index) {
     if (e.button !== 0) return;
     listRef.current.focus({ preventScroll: true });
+    if (layouts) {
+      goToSlide(slide.id);
+      set({ focus: 'slides' });
+      return;
+    }
     if (e.shiftKey) return selectRange(index);
     if (e.ctrlKey || e.metaKey) {
       const sel = st.selectedSlides.includes(slide.id) ? st.selectedSlides.filter((x) => x !== slide.id) : [...st.selectedSlides, slide.id];
@@ -116,7 +125,7 @@ export function Navigator() {
       e.preventDefault();
       e.stopPropagation();
       const j = Math.max(0, Math.min(slides.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
-      if (e.shiftKey) selectRange(j);
+      if (e.shiftKey && !layouts) selectRange(j);
       else {
         anchor.current = slides[j].id;
         goToSlide(slides[j].id);
@@ -141,12 +150,27 @@ export function Navigator() {
     e.stopPropagation();
     if (slide && !st.selectedSlides.includes(slide.id)) goToSlide(slide.id);
     set({ focus: 'slides' });
+    if (layouts) {
+      openMenu(e.clientX, e.clientY, layoutMenu(slide));
+      return;
+    }
     const sel = deck.slides.filter((s) => state.selectedSlides.includes(s.id));
     const allHidden = sel.length && sel.every((s) => s.hidden);
     const allNested = sel.length && sel.every((s) => s.nested);
     openMenu(e.clientX, e.clientY, [
       item('slide.new'),
-      { label: t('New Slide with Layout'), icon: 'layout-template', children: st.info.layouts.map((l) => ({ label: t(l.name), run: () => A.addSlide(l.id) })) },
+      { label: t('New Slide with Layout'), icon: 'layout-template', children: slideLayouts().map((l) => ({ label: t(l.name), run: () => A.addSlide(l.id) })) },
+      {
+        label: t('Change Layout'),
+        icon: 'layout-template',
+        disabled: !sel.length,
+        children: slideLayouts().map((l) => ({
+          label: t(l.name),
+          checked: sel.length > 0 && sel.every((s) => s.layout === l.id),
+          run: () => import('./masters.js').then((m) => m.setSlideLayout(sel.map((s) => s.id), l.id)),
+        })),
+      },
+      item('layout.edit'),
       '-',
       { label: t('Copy'), icon: 'copy', keys: 'Mod+C', run: () => A.copySelection() },
       { label: t('Paste'), icon: 'clipboard-paste', keys: 'Mod+V', run: A.pasteFromMenu },
@@ -163,23 +187,31 @@ export function Navigator() {
   }
 
   let number = 0;
-  return html`<aside class="navigator" onContextMenu=${(e) => onContextMenu(e, null)}>
+  return html`<aside class=${cls('navigator', layouts && 'layouts')} onContextMenu=${(e) => onContextMenu(e, null)}>
+    ${layouts &&
+    html`<div class="nav-head">
+      <span><${Icon} name="layout-template" size=${14} /> ${t('Layouts')}</span>
+      <button type="button" class="nav-done" onClick=${exitLayoutMode}>${t('Done')}</button>
+    </div>`}
     <div class="nav-list" ref=${listRef} tabIndex="0" onKeyDown=${onKeyDown} onFocus=${() => set({ focus: 'slides' })}>
       ${slides.map((slide, i) => {
         number += 1;
         const sel = st.selectedSlides.includes(slide.id);
+        const open = (slide.comments || []).filter((c) => !c.resolved).length;
         return html`<div
           key=${slide.id}
           data-slide=${slide.id}
           class=${cls('thumb', sel && 'selected', slide.id === st.slideId && 'current', slide.hidden && 'skipped', slide.nested && 'nested', drop === i && 'drop-before', drop === slides.length && i === slides.length - 1 && 'drop-after')}
           onPointerDown=${(e) => onThumbDown(e, slide, i)}
-          onDblClick=${() => play(true)}
+          onDblClick=${() => !layouts && play(true)}
           onContextMenu=${(e) => onContextMenu(e, slide)}
         >
-          <div class="thumb-num">${number}</div>
+          <div class="thumb-num">${layouts ? '' : number}</div>
           <div class="thumb-body">
-            <${SlidePreview} render=${st.doc.slides[slide.id]} deck=${deck} width=${slide.nested ? THUMB_W - 16 : THUMB_W} />
+            <${SlidePreview} render=${st.doc.slides[slide.id]} deck=${deck} width=${slide.nested ? THUMB_W - 16 : THUMB_W} class=${layouts && 'layout-live'} />
+            ${layouts && html`<div class="thumb-name" title=${tn('{n} slide shows it', '{n} slides show it', slidesShowing(slide))}>${layoutName(slide)}<span class="muted"> · ${slidesShowing(slide)}</span></div>`}
             <div class="thumb-badges">
+              ${open > 0 && html`<span class="badge-comments" title=${tn('{n} open comment', '{n} open comments', open)}><${Icon} name="message-square" size=${12} />${open}</span>`}
               ${slide.hidden && html`<span title=${t('Skipped')}><${Icon} name="eye-off" size=${12} /></span>`}
               ${slide.autoAnimate && html`<span title=${t('Magic Move')}><${Icon} name="wand-sparkles" size=${12} /></span>`}
               ${slide.elements.some((e) => e.build.effect || e.build.outEffect) && html`<span title=${t('Has builds')}><${Icon} name="sparkles" size=${12} /></span>`}
@@ -190,7 +222,9 @@ export function Navigator() {
       })}
     </div>
     <div class="nav-foot">
-      <${NewSlideButton} />
+      ${layouts
+        ? html`<div class="split"><button type="button" class="split-main" onClick=${() => newLayout()}><${Icon} name="plus" size=${16} /><span>${t('New Layout')}</span></button></div>`
+        : html`<${NewSlideButton} />`}
     </div>
   </aside>`;
 }
@@ -200,8 +234,11 @@ export function Navigator() {
 // ---------------------------------------------------------------------------
 
 export function NewSlideButton({ compact }) {
+  const st = useStore();
   const ref = useRef();
   const [open, setOpen] = useState(false);
+  // A presentation with layouts of its own shows them as they are.
+  const own = !!st.doc?.deck.layouts?.length;
   return html`<div class=${cls('split', compact && 'compact')} ref=${ref}>
     <button type="button" class="split-main" title=${t('New slide ({shortcut})', { shortcut: 'Ctrl+M' })} onClick=${() => A.addSlide()}>
       <${Icon} name="plus" size=${16} /><span>${t('New Slide')}</span>
@@ -212,7 +249,7 @@ export function NewSlideButton({ compact }) {
     ${open &&
     html`<${Popover} anchor=${ref.current} onClose=${() => setOpen(false)} width=${396} class="layout-pop">
       <div class="layout-grid">
-        ${state.info.layouts.map(
+        ${slideLayouts().map(
           (l) => html`<button
             type="button"
             class="layout-opt"
@@ -221,11 +258,14 @@ export function NewSlideButton({ compact }) {
               A.addSlide(l.id);
             }}
           >
-            <${LayoutIcon} id=${l.id} />
+            ${own ? html`<${SlidePreview} render=${st.doc.slides[l.id]} deck=${st.doc.deck} width=${104} class="layout-live" />` : html`<${LayoutIcon} id=${l.id} />`}
             <span>${t(l.name)}</span>
           </button>`,
         )}
       </div>
+      <button type="button" class="layout-edit" onClick=${() => { setOpen(false); import('./store.js').then((m) => m.enterLayoutMode()); }}>
+        <${Icon} name="layout-template" size=${14} /> ${t('Edit Layouts…')}
+      </button>
     <//>`}
   </div>`;
 }

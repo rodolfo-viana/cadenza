@@ -4,13 +4,29 @@ Planning checklist for the next working session, following the 0.3.5 Theme Build
 
 ## Editable slide masters and layouts
 
-Cadenza currently creates slides from 12 built-in layouts. A slide remembers its original layout as information, but does not inherit objects or geometry from an editable master.
+Implemented with one master per presentation and one level of inheritance (layout → slide).
 
-- [ ] Create, edit, duplicate and reuse masters and custom layouts, with text/image placeholders and shared elements such as logos and footers.
-- [ ] Define inheritance for position, dimensions and styles, with explicit per-slide overrides and a way to restore inherited values.
-- [ ] Apply layout changes to existing slides while preserving their content and intentional overrides.
-- [ ] Include reusable layouts in theme/presentation files and preserve compatibility with existing files.
-- [ ] Verify that changing a shared logo or title position updates the intended slides, survives saving/reopening, works in exports and can be undone.
+- [x] Create, edit, duplicate and reuse custom layouts, with placeholders and shared elements such as logos and footers. The master is edited but not duplicated: a presentation has one.
+- [x] Define inheritance for position, dimensions and styles, with explicit per-slide overrides and a way to restore inherited values.
+- [x] Apply layout changes to existing slides while preserving their content and intentional overrides.
+- [x] Include reusable layouts in presentation files and preserve compatibility with existing files.
+- [ ] Include reusable layouts in `.cadenza-theme` files.
+- [ ] Carry a slide's master and shared objects along when it is pasted into another presentation.
+- [ ] Support more than one master in a presentation.
+- [x] Verify, in automated tests, that changing a shared object or a placeholder updates the intended slides, survives saving/reopening, works in the show and in exports and can be undone.
+- [x] Exercise layout mode in the native application on Linux.
+- [ ] Exercise layout mode in the native application on Windows.
+
+## References and citations
+
+Implemented with two built-in styles, numbered and author–year.
+
+- [x] Keep a list of references in the presentation, imported from and exported to BibTeX, or typed in a form.
+- [x] Cite in any text with Pandoc's syntax (`[@key]`) or a picker, numbered in order of citation or as author–year.
+- [x] Insert a reference list that Cadenza writes from the citations, and report citations without a reference.
+- [ ] Support CSL styles (APA, ABNT, IEEE and journal formats).
+- [ ] Look references up by DOI, and flow a long reference list across slides by itself.
+- [ ] Read a large BibTeX file off the main thread, with progress.
 
 ## Format painter
 
@@ -41,21 +57,28 @@ Implemented as flat groups with proportional visual scaling and Alt-click member
 
 ## Comments
 
-Add a review workflow that works with Cadenza's local presentation files.
+Implemented as a Comments tab in the inspector with pins on the canvas.
 
-- [ ] Anchor comments to slides or objects, with author, timestamp, replies and resolve/reopen actions.
-- [ ] Store comments in the presentation and preserve them when sharing the editable file.
-- [ ] Keep comments out of the audience view and presentation exports.
-- [ ] Handle deletion of a commented object explicitly so feedback is not silently lost.
+- [x] Anchor comments to slides or objects, with author, timestamp, replies and resolve/reopen actions.
+- [x] Store comments in the presentation and preserve them when sharing the editable file.
+- [x] Keep comments out of the audience view and presentation exports.
+- [x] Handle deletion of a commented object explicitly so feedback is not silently lost.
+- [x] Exercise the review workflow in the native application on Linux.
+- [ ] Exercise the review workflow in the native application on Windows.
 
 ## Persistent version history
 
-Undo/Redo and crash recovery already exist. The missing capability is browsing and restoring earlier saved versions after reopening a presentation.
+Implemented as named versions kept inside the presentation file.
 
-- [ ] Add named checkpoints and a history view with timestamps and previews.
-- [ ] Restore an earlier version as a new current version while retaining the state it replaces.
-- [ ] Preserve the media and fonts referenced by each retained version.
-- [ ] Decide storage location, portability, retention and size limits before implementation.
+- [x] Add named checkpoints and a history view with timestamps and previews.
+- [x] Restore an earlier version as a new current version while retaining the state it replaces.
+- [x] Preserve the media and fonts referenced by each retained version.
+- [x] Decide storage location, portability, retention and size limits: inside the `.cadenza` file, written on Save; 50 named and 10 automatic versions; 64 MB of slide data per version.
+- [ ] Typeset equations and highlight code in the history's preview.
+- [ ] Read a version's slides from the file only when it is previewed or restored, instead of extracting the whole history when the file is opened.
+- [ ] Offer saving a copy without history and comments, for sharing.
+- [x] Exercise saving, reopening and restoring in the native application on Linux.
+- [ ] Exercise saving, reopening and restoring in the native application on Windows.
 
 ## Visual image cropping and framing
 

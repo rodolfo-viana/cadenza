@@ -4,7 +4,7 @@
 // variants) and stores the result in the document. Presentations and exports
 // then show the stored SVG, so they never need the (large) Mermaid library.
 
-import { state, apply } from './store.js';
+import { state, apply, pageById } from './store.js';
 import { t, N_ } from './i18n.js';
 
 /** Light/dark Mermaid themes for each Cadenza diagram style. */
@@ -176,7 +176,8 @@ async function renderMissing() {
   const deck = state.doc?.deck;
   if (!deck) return;
   const docId = state.doc.docId;
-  for (const slide of deck.slides) {
+  // Layouts and the master hold diagrams too, shown on their slides.
+  for (const slide of [...deck.slides, ...(deck.layouts || [])]) {
     for (const el of slide.elements) {
       const c = el.content;
       const key = JSON.stringify([docId, el.id]);
@@ -190,7 +191,7 @@ async function renderMissing() {
         // been edited, deleted or replaced by another presentation meanwhile.
         await apply(
           () => {
-            const now = state.doc?.deck.slides.find((s) => s.id === slide.id)?.elements.find((e) => e.id === el.id)?.content;
+            const now = pageById(slide.id)?.elements.find((e) => e.id === el.id)?.content;
             const same = now?.kind === 'diagram' && sameDiagramInputs(diagramInputs(now), inputs);
             return same ? { op: 'updateElements', slide: slide.id, updates: [{ id: el.id, patch: { content: { ...svgs, renderedFor: inputs } } }] } : null;
           },

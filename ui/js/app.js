@@ -24,7 +24,7 @@ function Editor() {
       <${Navigator} />
       <main class="center">
         <${Canvas} />
-        ${s.showNotes && html`<${NotesPanel} />`}
+        ${s.showNotes && !st.layoutMode && html`<${NotesPanel} />`}
       </main>
       ${s.showInspector && html`<${Inspector} />`}
     </div>

@@ -495,6 +495,7 @@ fn independent_libreoffice_presentation_has_editable_text_shapes_and_tables() {
         mode: crate::render::Mode::Editor,
         asset_url: &asset_url,
         youtube_host: None,
+        cache: Default::default(),
     };
     let rendered = crate::render::slide_for_editor(&result.deck, &result.deck.slides[0], &ctx);
     assert!(

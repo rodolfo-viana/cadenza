@@ -152,7 +152,7 @@ pub fn element(el: &mut crate::model::Element) {
 
 /// Loaded presentations and recovery snapshots are untrusted input too.
 pub fn deck(deck: &mut crate::model::Deck) {
-    for el in deck.slides.iter_mut().flat_map(|slide| &mut slide.elements) {
+    for el in deck.pages_mut().flat_map(|slide| &mut slide.elements) {
         element(el);
     }
 }

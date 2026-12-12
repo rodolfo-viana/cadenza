@@ -39,7 +39,7 @@ async function harness({ render = async () => {}, invoke = async () => {}, stamp
     if (name === 'doc_apply') {
       if (args.track !== false) { history.push(clone(backend.deck)); future.length = 0; }
       for (const update of args.op.updates || []) {
-        const el = backend.deck.slides.find((s) => s.id === args.op.slide)?.elements.find((e) => e.id === update.id);
+        const el = [...backend.deck.slides, ...(backend.deck.layouts || [])].find((s) => s.id === args.op.slide)?.elements.find((e) => e.id === update.id);
         if (el) merge(el, update.patch);
       }
     } else if (name === 'doc_undo') {
@@ -69,7 +69,7 @@ async function harness({ render = async () => {}, invoke = async () => {}, stamp
   const stubs = {
     'lib.js': { useLayoutEffect() {}, useReducer() {} },
     'api.js': { invoke: transport, dialog: {}, events: {}, currentWindow: () => ({ setTitle: async () => {} }), getAllWindows: async () => [], FILE_FILTER: [] },
-    'i18n.js': { t: (s) => s, N_: (s) => s, language: () => 'en', setLanguage: async () => {} },
+    'i18n.js': { t: (s) => s, tn: (one, other, n) => (n === 1 ? one : other), N_: (s) => s, language: () => 'en', setLanguage: async () => {} },
   };
   const modules = new Map();
   const load = (name) => {
@@ -91,6 +91,12 @@ async function harness({ render = async () => {}, invoke = async () => {}, stamp
   return { S, D, editor, calls, renders, notifications, current, original,
     external(patch) { Object.assign(content(), patch); backend.revision++; S.ingestView(clone(backend)); },
     remove() { backend.deck.slides[0].elements = []; backend.revision++; S.ingestView(clone(backend)); },
+    // A master with a diagram that was never drawn (inserted in layout mode).
+    layout() {
+      const content = { kind: 'diagram', ...original, mode: 'auto', svgLight: '', svgDark: '' };
+      backend.deck.layouts = [{ id: 'master', elements: [{ id: 'diagram-m', x: 0, y: 0, w: 500, h: 300, content }] }];
+      backend.revision++; S.ingestView(clone(backend));
+    },
     switchDocument() { const next = clone(backend); next.docId = 'doc-b'; S.openView(next); },
   };
 }
@@ -264,6 +270,20 @@ test('legacy caches are refreshed untracked and stamped with their rendered sour
   assert.equal(h.S.state.doc.canUndo, false);
   await h.D.ensureDiagrams();
   assert.equal(h.calls.length, 1, 'current SVGs need no new render');
+});
+
+test('diagrams on the master and on layouts are drawn like those on slides', async () => {
+  const h = await harness();
+  h.layout();
+  await h.D.ensureDiagrams();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].args.op.slide, 'master');
+  assert.equal(h.calls[0].args.track, false);
+  const drawn = h.S.state.doc.deck.layouts[0].elements[0].content;
+  assert.ok(drawn.svgLight.startsWith('<svg>'), 'every slide of the layout shows the drawing');
+  assert.equal(h.D.diagramPreviewCurrent(drawn), true);
+  await h.D.ensureDiagrams();
+  assert.equal(h.calls.length, 1, 'drawn once');
 });
 
 test('background caches cannot attach an old SVG to changed inputs', async () => {

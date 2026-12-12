@@ -1,0 +1,639 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cadenza authoring regression tests</title>
+<link rel="stylesheet" href="../ui/css/app.css">
+<link rel="stylesheet" href="../ui/css/authoring.css">
+<link rel="stylesheet" href="../ui/css/content.css">
+<link rel="stylesheet" href="../ui/css/editor-slide.css">
+<style>html, body { overflow: auto; height: auto; }</style>
+<pre id="result">Running…</pre>
+<div id="fixture"></div>
+<script type="module">
+// Run in a real browser: references, layouts, comments and versions as the
+// editor shows them, from a document view that Rust rendered
+// (fixtures/authoring-view.json, made by src-tauri/examples/authoring_fixture.rs).
+// Only the native transport and the native dialogs are replaced.
+const calls = [];
+const asked = [];
+const handlers = {};
+let backend;
+window.__TAURI__ = {
+  core: { invoke: async (name, args) => {
+    calls.push({ name, args });
+    if (handlers[name]) return handlers[name](args);
+    if (name === 'doc_apply') { backend.revision++; backend.outcome = {}; return structuredClone(backend); }
+  } },
+  window: { getCurrentWindow: () => ({ setTitle: async () => {} }) },
+  event: {}, clipboardManager: {}, opener: {},
+  dialog: { ask: async (message) => { asked.push(message); return true; }, message: async () => {}, open: async () => null, save: async () => null },
+};
+let passed = 0, failed = 0;
+const lines = [];
+function assert(ok, message = 'Assertion failed') { if (!ok) throw new Error(message); }
+function equal(a, b) { assert(JSON.stringify(a) === JSON.stringify(b), `${JSON.stringify(a)} != ${JSON.stringify(b)}`); }
+async function test(name, fn) { try { await fn(); passed++; lines.push('PASS ' + name); } catch (e) { failed++; lines.push('FAIL ' + name + '\n' + e.stack); } }
+const sleep = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+const until = async (ready, what) => { for (let i = 0; i < 60 && !ready(); i++) await sleep(25); assert(ready(), `Timed out: ${what}`); };
+const ops = (kind) => calls.filter((c) => c.name === 'doc_apply' && c.args.op.op === kind).map((c) => c.args.op);
+const buttons = (root) => [...root.querySelectorAll('button')];
+const button = (root, label) => buttons(root).find((b) => b.textContent.trim() === label || b.title === label);
+const type = (field, value) => { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
+const key = (target, name, init = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+/** Clicks and reports what the handler threw (it goes to the window, not to the caller of click()). */
+function click(el, what = 'the control') {
+  assert(el, `Missing: ${what}`);
+  let thrown = null;
+  const onError = (e) => { thrown = e.error || e.message; e.preventDefault(); };
+  addEventListener('error', onError);
+  try { el.click(); } finally { removeEventListener('error', onError); }
+  assert(!thrown, `${what} failed: ${thrown}`);
+}
+try {
+const fixture = await (await fetch('fixtures/authoring-view.json')).json();
+const L = await import('../ui/js/lib.js'), S = await import('../ui/js/store.js'), T = await import('../ui/js/textedit.js');
+const { SlideView } = await import('../ui/js/slideview.js');
+const { Inspector } = await import('../ui/js/inspector.js'), { Navigator } = await import('../ui/js/navigator.js');
+const { ModalHost } = await import('../ui/js/dialogs.js');
+const R = await import('../ui/js/references.js'), C = await import('../ui/js/comments.js'), M = await import('../ui/js/masters.js');
+
+const deck0 = fixture.deck;
+const [first, second, third] = deck0.slides;
+const [titleEl, bodyEl] = second.elements;
+const theme = (id, group) => ({ id, name: id, group, dark: true, css: `themes/${id}.css`, previewBg: '#111827', headingColor: '#ffffff', textColor: '#cbd5e1', headingFont: 'Inter', bodyFont: 'Inter', accent: '#818cf8', onAccent: '#ffffff', surface: 'rgba(148,163,184,0.12)', palette: ['#818cf8', '#22d3ee', '#f472b6', '#fbbf24', '#34d399', '#a78bfa'] });
+const info = { themes: [theme('cadenza-midnight', 'Cadenza'), theme('black', 'reveal.js')], userThemes: [], layouts: [{ id: 'blank', name: 'Blank' }], shapes: [], charts: [], settings: { language: 'en', showInspector: true } };
+const host = document.createElement('div');
+document.getElementById('fixture').append(host);
+/** Opens the fixture afresh and renders `Component` for it. */
+const open = () => {
+  calls.length = 0; asked.length = 0;
+  for (const k of Object.keys(handlers)) delete handlers[k];
+  backend = structuredClone(fixture);
+  L.render(null, host);
+  S.set({ info: structuredClone(info), modal: null, layoutMode: false, commentFocus: null });
+  S.openView(structuredClone(backend));
+};
+const show = (Component, props = {}) => { L.render(null, host); L.render(L.html`<${Component} ...${props} />`, host); return host; };
+
+await test('the fixture is a view of what the tests expect', () => {
+  equal(deck0.slides.length, 3);
+  equal(deck0.layouts[0].id, 'master');
+  equal(second.layout, 'title-content');
+  equal(fixture.cites.order, ['vaswani2017', 'devlin2019']);
+  equal(fixture.cites.missing, ['missing2020']);
+  equal(second.comments.map((c) => !!c.resolved), [false, false, true]);
+  equal(fixture.versions.length, 1);
+});
+
+await test('real DOM: citations, the reference list and the master’s objects are drawn and styled', () => {
+  const frame = document.createElement('div');
+  frame.innerHTML = '<div class="reveal cz-editor-reveal" style="width:1280px;height:720px"><div class="slides"><section class="present"><div class="cz-slide" style="width:1280px;height:720px"></div></section></div></div>';
+  document.getElementById('fixture').append(frame);
+  try {
+    const node = frame.querySelector('.cz-slide');
+    const view = new SlideView(node);
+    view.update(fixture.slides[second.id].html);
+    equal([...node.querySelectorAll('.cz-cite')].map((c) => c.textContent), ['[1, p. 3]', 'Devlin et al. [2]', '[1, 2]', '[missing2020?]']);
+    const missing = node.querySelector('.cz-cite-missing');
+    assert(getComputedStyle(missing).textDecorationStyle === 'wavy', 'An unknown key is not marked in the editor');
+    // The master's object is on the slide, but it is not one of its elements.
+    const shared = node.querySelector('.cz-shared');
+    assert(shared, 'The master’s object is not drawn on the slide');
+    equal(getComputedStyle(shared).pointerEvents, 'none');
+    assert(!shared.hasAttribute('data-cz-id'));
+    equal(view.node(shared.getAttribute('data-cz-shared')), null);
+    assert(view.node(bodyEl.id), 'The slide’s own text is not found');
+    equal(node.querySelectorAll('[data-cz-id]').length, second.elements.length);
+
+    view.update(fixture.slides[third.id].html);
+    const refs = [...node.querySelectorAll('.cz-refs-numeric .cz-ref')];
+    equal(refs.length, 2);
+    assert(refs[0].textContent.startsWith('[1]A. Vaswani') && refs[1].textContent.startsWith('[2]J. Devlin'), 'The list does not follow the order of citation');
+    // Each entry hangs from its number: the number at the edge, the text one column in.
+    const style = getComputedStyle(refs[1]);
+    const pad = parseFloat(style.paddingInlineStart);
+    assert(pad > 20, `No hanging indent: ${style.paddingInlineStart}`);
+    equal(parseFloat(style.textIndent), -pad);
+    const label = refs[1].querySelector('.cz-ref-n');
+    const box = refs[1].getBoundingClientRect();
+    assert(Math.abs(label.getBoundingClientRect().left - box.left) < 1, 'The number is not at the edge of the entry');
+    const range = document.createRange();
+    range.selectNodeContents(label.nextSibling);
+    const rects = [...range.getClientRects()];
+    assert(rects.length > 1, 'The long entry should wrap in this box');
+    for (const r of rects) assert(Math.abs(r.left - (box.left + pad)) < 1.5, `A line of the entry starts at ${r.left - box.left}px, not ${pad}px`);
+  } finally { frame.remove(); }
+});
+
+await test('real DOM: every inspector tab renders for a presentation with references, layouts, comments and versions', async () => {
+  open();
+  S.goToSlide(second.id);
+  for (const tab of ['format', 'animate', 'document', 'comments']) {
+    S.set({ tab });
+    assert(show(Inspector).querySelector('.inspector-body')?.childElementCount > 0, `The ${tab} tab is empty`);
+  }
+  equal(host.querySelector('.tab.compact .tab-badge')?.textContent, '2');
+  // Slide format: the layout the slide follows.
+  S.set({ tab: 'format', selection: [] });
+  show(Inspector);
+  const layout = [...host.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === 'title-content'));
+  assert(layout, 'The layout select is missing');
+  equal(layout.value, 'title-content');
+  equal([...layout.options].map((o) => o.value).includes('master'), false);
+  layout.value = 'section';
+  layout.dispatchEvent(new Event('change', { bubbles: true }));
+  await until(() => ops('setSlideLayout').length === 1, 'the layout change');
+  equal(ops('setSlideLayout')[0], { op: 'setSlideLayout', ids: [second.id], layout: 'section' });
+  // An object moved on the slide says so, and goes back to its layout.
+  S.select([titleEl.id]);
+  await sleep();
+  const note = host.querySelector('.inherit-note');
+  assert(note?.textContent.includes('Title & Content'), 'The object does not say which layout it left');
+  click(button(note, 'Reset to Layout'), 'Reset');
+  await until(() => ops('resetToLayout').length === 1, 'the reset');
+  equal(ops('resetToLayout')[0], { op: 'resetToLayout', slide: second.id, ids: [titleEl.id] });
+  // An object that still follows its layout offers no reset.
+  S.select([bodyEl.id]);
+  await sleep();
+  assert(host.querySelector('.inherit-note') && !button(host.querySelector('.inherit-note'), 'Reset to Layout'));
+  // The reference list has its own section, and the document its sections.
+  S.goToSlide(third.id);
+  S.select([third.elements[0].id]);
+  await sleep();
+  assert(host.textContent.includes('Works cited') && host.textContent.includes('All references'), 'The reference list section is missing');
+  S.set({ tab: 'document', selection: [] });
+  await sleep();
+  assert(button(host, 'Manage References…') && host.textContent.includes('3 references · 2 cited'), 'The References section is missing');
+  assert(host.textContent.includes('missing2020'), 'The unknown key is not reported');
+  assert(button(host, 'History…') && host.textContent.includes('Sent to reviewers'), 'The Version History section is missing');
+  click(button(host, 'Manage References…'));
+  equal(S.state.modal.type, 'references');
+  S.closeModal();
+  L.render(null, host);
+});
+
+await test('real DOM: a reference list is formatted as a whole and is never edited as text', async () => {
+  open();
+  S.goToSlide(third.id);
+  const list = third.elements[0];
+  S.select([list.id]);
+  S.set({ tab: 'format' });
+  show(Inspector);
+  await sleep();
+  assert(button(host, 'Bold (Ctrl+B)'), 'The whole list can still be made bold');
+  for (const title of ['Underline (Ctrl+U)', 'Strikethrough', 'Bulleted list', 'Inline equation ($…$)', 'Citation…', 'Clear formatting']) {
+    assert(!button(host, title), `A reference list offers "${title}"`);
+  }
+  L.render(null, host);
+  // The box as Rust draws it: asking to edit it (Ctrl+U, a double click) starts nothing.
+  const wrapper = document.createElement('div');
+  wrapper.className = 'reveal';
+  wrapper.innerHTML = '<div class="cz-text"><div class="cz-refs cz-refs-numeric"><p class="cz-ref"><span class="cz-ref-n">[1]</span>A. Author. A title.</p></div></div>';
+  document.getElementById('fixture').append(wrapper);
+  try {
+    await T.beginTextEdit({ node: () => wrapper }, S.currentSlide().elements[0], null, { selectAll: true });
+    equal(T.isEditing(), false);
+    assert(!wrapper.querySelector('[contenteditable="true"]'), 'The list became editable');
+    equal(getComputedStyle(wrapper.querySelector('.cz-refs')).textAlign, 'start');
+    // An alignment given to the box wins over the list's own default.
+    wrapper.firstChild.style.textAlign = 'center';
+    equal(getComputedStyle(wrapper.querySelector('.cz-refs')).textAlign, 'center');
+  } finally { await T.endAllEditing(); wrapper.remove(); }
+  equal(ops('updateElements').length, 0);
+});
+
+await test('real DOM: restoring a version ends the text being edited first', async () => {
+  open();
+  S.goToSlide(second.id);
+  S.select([bodyEl.id]);
+  const wrapper = document.createElement('div');
+  wrapper.className = 'reveal';
+  wrapper.innerHTML = '<div class="cz-text"><p>Before</p></div>';
+  document.getElementById('fixture').append(wrapper);
+  const version = fixture.versions[0];
+  handlers.version_preview = () => ({ css: '', themeHref: '', width: 1280, height: 720, slides: [] });
+  const restored = structuredClone(fixture);
+  restored.revision = 90;
+  restored.deck.slides[1].elements[1].content.html = '<p>RESTORED</p>';
+  handlers.version_restore = () => structuredClone(restored);
+  try {
+    const node = wrapper.firstChild;
+    await T.beginTextEdit({ node: () => wrapper }, S.currentSlide().elements[1]);
+    equal(T.isEditing(), true);
+    node.innerHTML = '<p>Typed and not yet saved</p>';
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+    S.openModal('versions', { picked: version.id });
+    show(ModalHost);
+    await until(() => button(host, 'Restore This Version'), 'the history');
+    click(button(host, 'Restore This Version'));
+    await until(() => calls.some((c) => c.name === 'version_restore'), 'the restore');
+    await until(() => !S.state.modal, 'the history closing');
+    equal(T.isEditing(), false);
+    // What was typed is saved before the restore (it is in the version kept
+    // of the replaced state), and nothing writes over the restored text after.
+    const order = calls.map((c) => (c.name === 'doc_apply' ? c.args.op.op : c.name)).filter((n) => n === 'updateElements' || n === 'version_restore');
+    equal(order, ['updateElements', 'version_restore']);
+    assert(ops('updateElements')[0].updates[0].patch.content.html.includes('Typed and not yet saved'));
+    equal(S.currentSlide().elements[1].content.html, '<p>RESTORED</p>');
+    await S.flushEdits();
+    equal(ops('updateElements').length, 1);
+  } finally { await T.endAllEditing(); wrapper.remove(); S.closeModal(); L.render(null, host); }
+});
+
+await test('real DOM: comments are listed, added, answered and resolved from the Comments tab', async () => {
+  open();
+  S.goToSlide(second.id);
+  S.set({ tab: 'comments' });
+  show(Inspector);
+  equal(host.querySelectorAll('.comment').length, 2);
+  assert(host.textContent.includes('Yes, the figure is there.'), 'The reply is missing');
+  click(button(host, 'All (3)'));
+  await sleep();
+  equal(host.querySelectorAll('.comment').length, 3);
+  equal(host.querySelectorAll('.comment.resolved').length, 1);
+  // A new comment is about the selected object and signed with the author.
+  S.select([bodyEl.id]);
+  await sleep();
+  const field = host.querySelector('.comment-composer textarea');
+  assert(field.placeholder.includes('Text'), `The composer does not name the object: ${field.placeholder}`);
+  type(field, 'Add the citation here');
+  await sleep();
+  key(field, 'Enter');
+  await until(() => ops('addComment').length === 1, 'the new comment');
+  equal(ops('addComment')[0], { op: 'addComment', slide: second.id, element: bodyEl.id, author: 'Ana Silva', text: 'Add the citation here' });
+  // Shift+Enter breaks the line instead of sending.
+  type(field, 'Two\nlines');
+  key(field, 'Enter', { shiftKey: true });
+  await sleep();
+  equal(ops('addComment').length, 1);
+  const card = host.querySelector('.comment');
+  click(button(card, 'Resolve'));
+  await until(() => ops('resolveComment').length === 1, 'the resolution');
+  equal(ops('resolveComment')[0], { slide: second.id, comment: second.comments[0].id, op: 'resolveComment', resolved: true });
+  click(button(card, 'Reply'));
+  await sleep();
+  const reply = card.querySelector('.comment-composer textarea');
+  type(reply, 'Done');
+  await sleep();
+  key(reply, 'Enter');
+  await until(() => ops('replyComment').length === 1, 'the reply');
+  equal(ops('replyComment')[0], { slide: second.id, comment: second.comments[0].id, op: 'replyComment', author: 'Ana Silva', text: 'Done' });
+  click(button(card, 'Delete'));
+  await until(() => ops('deleteComment').length === 1, 'the deletion');
+  equal(asked.length, 1);
+  equal(ops('deleteComment')[0], { slide: second.id, comment: second.comments[0].id, op: 'deleteComment', reply: null });
+  L.render(null, host);
+});
+
+await test('real DOM: a pin on the canvas opens the comments of its object', async () => {
+  open();
+  S.goToSlide(second.id);
+  const geom = (el) => ({ x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation || 0 });
+  host.style.cssText = 'position:relative;width:1280px;height:720px';
+  try {
+    show(C.CommentPins, { slide: S.currentSlide(), scale: 0.5, geom, width: 1280 });
+    const pins = [...host.querySelectorAll('.comment-pin')];
+    equal(pins.length, 2);
+    equal(pins.map((p) => p.classList.contains('on-slide')), [false, true]);
+    equal(getComputedStyle(pins[0]).position, 'absolute');
+    equal(parseFloat(pins[0].style.left), (bodyEl.x + bodyEl.w) * 0.5);
+    assert(pins[0].title.includes('Rui Costa: Is page 3 the right one?'));
+    click(pins[0], 'the pin');
+    equal(S.state.selection, [bodyEl.id]);
+    equal(S.state.tab, 'comments');
+    equal(S.state.commentFocus, { id: second.comments[0].id });
+    // A slide without open comments has no pins.
+    show(C.CommentPins, { slide: S.pageById(first.id), scale: 0.5, geom, width: 1280 });
+    equal(host.querySelectorAll('.comment-pin').length, 0);
+  } finally { host.style.cssText = ''; L.render(null, host); }
+});
+
+await test('real DOM: the navigator lists layouts in layout mode and slides with their open comments otherwise', async () => {
+  open();
+  S.goToSlide(second.id);
+  show(Navigator);
+  equal(host.querySelectorAll('.thumb').length, 3);
+  equal([...host.querySelectorAll('.thumb')].map((t) => t.querySelector('.badge-comments')?.textContent || ''), ['', '2', '']);
+  assert(!host.querySelector('.nav-head'));
+  // The slide's thumbnail shows the master's object too.
+  assert(host.querySelectorAll('.thumb')[1].querySelector('.cz-shared'), 'The thumbnail does not show the master’s object');
+
+  await S.enterLayoutMode();
+  await sleep();
+  equal(calls.some((c) => c.name === 'doc_apply'), false);
+  equal(S.state.slideId, 'title-content');
+  const thumbs = [...host.querySelectorAll('.thumb')];
+  equal(thumbs.length, deck0.layouts.length);
+  assert(thumbs[0].querySelector('.thumb-name').textContent.startsWith('Master'));
+  assert(thumbs[2].classList.contains('current') && thumbs[2].querySelector('.thumb-name').textContent.startsWith('Title & Content · 1'));
+  assert(host.querySelector('.nav-head') && button(host, 'New Layout'), 'The layouts are not announced');
+  // A layout's picture shows what its placeholders ask for.
+  const prompt = thumbs[2].querySelector('.cz-placeholder');
+  assert(prompt && getComputedStyle(prompt).visibility === 'visible', 'The layout’s placeholders are hidden in its picture');
+  // The inspector is about the layout, and about its placeholders.
+  const side = document.createElement('div');
+  host.after(side);
+  try {
+    S.set({ tab: 'format', selection: [] });
+    L.render(L.html`<${Inspector} />`, side);
+    assert(side.textContent.includes('Show the master’s objects and background'), 'The layout section is missing');
+    assert(!button(side, 'Apply to All Slides') && !side.textContent.includes('Skip this slide'), 'Slide-only controls are shown for a layout');
+    const placeholder = S.currentSlide().elements.find((e) => e.placeholder);
+    S.select([placeholder.id]);
+    await sleep();
+    assert(side.textContent.includes('Each slide fills in its own copy'), 'The placeholder section is missing');
+    const toggle = [...side.querySelectorAll('.toggle')].find((t) => t.textContent.includes('Each slide fills in its own copy')).querySelector('input');
+    equal(toggle.checked, true);
+    click(toggle, 'the placeholder toggle');
+    await until(() => ops('updateElements').length === 1, 'the placeholder change');
+    equal(asked.length, 1, 'Slides made from the placeholder are warned about');
+    equal(ops('updateElements')[0].updates, [{ id: placeholder.id, patch: { placeholder: false } }]);
+    equal(ops('updateElements')[0].slide, 'title-content');
+  } finally { L.render(null, side); side.remove(); }
+  click(button(host, 'Done'), 'Done');
+  await until(() => !S.state.layoutMode, 'leaving the layouts');
+  await sleep();
+  equal(S.state.slideId, second.id);
+  equal(host.querySelectorAll('.thumb').length, 3);
+  L.render(null, host);
+});
+
+await test('real DOM: the layout banner counts the slides a change reaches', async () => {
+  open();
+  const [master, title] = S.state.doc.deck.layouts;
+  show(M.LayoutBanner, { layout: master });
+  assert(host.textContent.includes('Master') && host.textContent.includes('Changes here reach 3 slides'), host.textContent);
+  show(M.LayoutBanner, { layout: title });
+  assert(host.textContent.includes('Layout: Title') && host.textContent.includes('Changes here reach 1 slide'), host.textContent);
+  L.render(null, host);
+});
+
+await test('real DOM: the reference manager lists, edits, deletes and restyles', async () => {
+  open();
+  S.openModal('references');
+  show(ModalHost);
+  const rows = () => [...host.querySelectorAll('.ref-row')];
+  equal(rows().map((r) => r.querySelector('.ref-used').textContent.trim()), ['[1]', '[2]', '—']);
+  equal(rows().map((r) => r.querySelector('.ref-key').textContent), ['@vaswani2017', '@devlin2019', '@knuth1984']);
+  assert(rows()[0].querySelector('.ref-meta').textContent.startsWith('Vaswani et al. · 2017'), rows()[0].textContent);
+  assert(host.querySelector('.refs-missing')?.textContent.includes('missing2020'), 'The unknown key is not reported');
+  type(host.querySelector('.refs-search input'), 'knuth texbook');
+  await sleep();
+  equal(rows().map((r) => r.querySelector('.ref-title').textContent), ['The TeXbook']);
+  type(host.querySelector('.refs-search input'), 'NAACL 2019 devlin');
+  await sleep();
+  equal(rows().length, 1);
+  type(host.querySelector('.refs-search input'), '');
+  await sleep();
+  // Edit: the form opens with the entry, and saving sends it whole.
+  click(button(rows()[1], 'Edit'));
+  await sleep();
+  const fields = [...host.querySelectorAll('.ref-form .ref-field')];
+  const field = (label) => fields.find((f) => f.querySelector('span').textContent.startsWith(label)).querySelector('input, textarea, select');
+  equal(field('Citation key').value, 'devlin2019');
+  equal(field('Authors').value, 'Devlin, Jacob\nChang, Ming-Wei\nLee, Kenton\nToutanova, Kristina');
+  equal(field('Type').value, 'inproceedings');
+  // Fields filled in the same instant (autofill, a paste into several) all count.
+  type(field('Citation key'), 'bert');
+  type(field('Year'), '2018');
+  type(field('Volume'), '1');
+  type(field('Authors'), 'Devlin, Jacob\nMing-Wei Chang');
+  await sleep();
+  assert(host.textContent.includes('Changing the key also changes it in every citation.'));
+  click(button(host, 'Save'));
+  await until(() => ops('saveReference').length === 1, 'the saved reference');
+  const saved = ops('saveReference')[0];
+  equal(saved.key, 'devlin2019');
+  equal([saved.entry.key, saved.entry.year, saved.entry.volume], ['bert', '2018', '1']);
+  equal(saved.entry.authors, [{ family: 'Devlin', given: 'Jacob' }, { family: 'Chang', given: 'Ming-Wei' }]);
+  equal(saved.entry.doi, '10.18653/v1/N19-1423');
+  await until(() => rows().length === 3, 'the list again');
+  // Delete: a cited work asks first.
+  click(button(rows()[0], 'Delete'));
+  await until(() => ops('deleteReferences').length === 1, 'the deletion');
+  assert(asked.at(-1).includes('cited 2 times'), asked.at(-1));
+  equal(ops('deleteReferences')[0].keys, ['vaswani2017']);
+  click(button(rows()[2], 'Delete'));
+  await until(() => ops('deleteReferences').length === 2, 'the second deletion');
+  equal(asked.length, 1, 'A work nobody cites is deleted without asking');
+  // Style and pasted BibTeX.
+  click(button(host, 'Author–year (Silva, 2024)'));
+  await until(() => ops('updateDeck').length === 1, 'the style');
+  equal(ops('updateDeck')[0].patch, { bibliography: { style: 'author-year' } });
+  click(button(host, 'Paste BibTeX…'));
+  await sleep();
+  type(host.querySelector('textarea'), '@misc{x, title = {X}}');
+  await sleep();
+  handlers.doc_apply = () => { backend.revision++; backend.outcome = { created: ['x'] }; return structuredClone(backend); };
+  click(button(host, 'Import'));
+  await until(() => ops('importReferences').length === 1, 'the import');
+  equal(ops('importReferences')[0].bibtex, '@misc{x, title = {X}}');
+  await until(() => rows().length === 3, 'the list after importing');
+  S.closeModal();
+  L.render(null, host);
+});
+
+await test('real DOM: a text with citations is edited as its source, and the picker writes at the caret', async () => {
+  open();
+  S.goToSlide(second.id);
+  S.select([bodyEl.id]);
+  const wrapper = document.createElement('div');
+  wrapper.className = 'reveal';
+  // The box as Rust renders it, citations shown as numbers.
+  wrapper.innerHTML = `<div class="cz-text"><p>Transformers <span class="cz-cite" data-keys="vaswani2017">[1, p. 3]</span> changed NLP.</p></div>`;
+  document.getElementById('fixture').append(wrapper);
+  const el = structuredClone(bodyEl);
+  el.content.html = '<p>Transformers [@vaswani2017, p. 3] changed NLP.</p>';
+  backend.deck.slides[1].elements[1].content.html = el.content.html;
+  S.openView(structuredClone(backend));
+  S.goToSlide(second.id);
+  S.select([bodyEl.id]);
+  try {
+    const node = wrapper.firstChild;
+    await T.beginTextEdit({ node: () => wrapper }, S.currentSlide().elements[1]);
+    equal(node.innerHTML, el.content.html, 'The editor shows what Rust shows, not what was typed');
+    // The caret after "Transformers".
+    const text = node.querySelector('p').firstChild;
+    const range = document.createRange();
+    range.setStart(text, 'Transformers'.length);
+    range.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    document.dispatchEvent(new Event('selectionchange'));
+
+    await R.insertCitation();
+    equal(S.state.modal?.type, 'cite');
+    show(ModalHost);
+    await sleep(80);
+    const search = host.querySelector('.refs-search input');
+    assert(document.activeElement === search, 'The search field does not have the focus');
+    equal(host.querySelectorAll('.ref-row').length, 3);
+    type(search, 'bert');
+    await sleep();
+    equal(host.querySelectorAll('.ref-row').length, 1);
+    equal(host.querySelector('.cite-source').textContent, '[@devlin2019]');
+    type(host.querySelector('.cite-options input'), 'p. 7');
+    await sleep();
+    equal(host.querySelector('.cite-source').textContent, '[@devlin2019, p. 7]');
+    key(host.querySelector('.refs-search input'), 'Enter');
+    await until(() => !S.state.modal, 'the picker closing');
+    L.render(null, host);
+    await until(() => node.textContent.includes('@devlin2019'), 'the citation in the text');
+    // After a word, the citation is set apart from it.
+    equal(node.textContent, 'Transformers [@devlin2019, p. 7] [@vaswani2017, p. 3] changed NLP.');
+    await S.flushEdits();
+    const sent = calls.filter((c) => c.name === 'doc_apply' && c.args.op.op === 'updateElements').at(-1);
+    assert(sent?.args.op.updates[0].patch.content.html.includes('Transformers [@devlin2019, p. 7] [@vaswani2017, p. 3]'), JSON.stringify(sent?.args.op));
+    assert(!sent.args.op.updates[0].patch.content.html.includes('cz-cite'), 'The typeset citation was saved as text');
+  } finally { await T.endAllEditing(); wrapper.remove(); S.closeModal(); L.render(null, host); }
+});
+
+await test('real DOM: several works are cited together, and one can be cited in running text', async () => {
+  open();
+  S.goToSlide(second.id);
+  S.select([bodyEl.id]);
+  await R.insertCitation();
+  equal(S.state.modal, { type: 'cite', props: { target: bodyEl.id } });
+  show(ModalHost);
+  await sleep(80);
+  const boxes = () => [...host.querySelectorAll('.cite-list input[type=checkbox]')];
+  click(boxes()[2]);
+  await sleep();
+  click(boxes()[0]);
+  await sleep();
+  equal(host.querySelector('.cite-source').textContent, '[@knuth1984; @vaswani2017]', 'Works are cited in the order they were picked');
+  click(boxes()[2]);
+  await sleep();
+  const narrative = [...host.querySelectorAll('.toggle')].find((t) => t.textContent.includes('In running text')).querySelector('input');
+  click(narrative);
+  await sleep();
+  equal(host.querySelector('.cite-source').textContent, '@vaswani2017');
+  S.closeModal();
+  L.render(null, host);
+});
+
+await test('real DOM: version history lists, previews, renames and restores', async () => {
+  open();
+  const version = fixture.versions[0];
+  const previewed = [];
+  handlers.version_preview = (args) => { previewed.push(args); return { css: '', themeHref: '', width: 1280, height: 720, slides: deck0.slides.map((s) => fixture.slides[s.id]) }; };
+  const restored = { ...structuredClone(fixture), revision: 50, versions: [{ ...version, id: 'v-auto', auto: true, name: version.name }, version] };
+  handlers.version_restore = () => structuredClone(restored);
+  handlers.version_rename = (args) => ({ ...structuredClone(fixture), revision: 40, versions: [{ ...version, name: args.name }] });
+  S.openModal('versions');
+  show(ModalHost);
+  await until(() => host.querySelector('iframe.version-preview'), 'the preview');
+  equal(previewed, [{ docId: fixture.docId, id: version.id }]);
+  equal(host.querySelectorAll('.version').length, 1);
+  assert(host.querySelector('.version-name').textContent.includes('Sent to reviewers'));
+  assert(host.querySelector('.version').textContent.includes('3 slides'));
+  const frame = host.querySelector('iframe.version-preview');
+  assert(frame.srcdoc.includes('cz-cite') && frame.srcdoc.includes('cz-shared'), 'The preview does not hold the version’s slides');
+  // Rename goes through a prompt and comes back to the history.
+  click(button(host, 'Rename'));
+  await until(() => S.state.modal?.type === 'prompt', 'the rename prompt');
+  await sleep();
+  type(host.querySelector('.modal input'), 'Reviewed');
+  await sleep();
+  click(button(host, 'Rename'));
+  await until(() => S.state.modal?.type === 'versions' && S.state.doc.versions[0].name === 'Reviewed', 'the renamed version');
+  equal(calls.find((c) => c.name === 'version_rename').args, { docId: fixture.docId, id: version.id, name: 'Reviewed' });
+  await sleep();
+  click(button(host, 'Restore This Version'));
+  await until(() => calls.some((c) => c.name === 'version_restore'), 'the restore');
+  equal(asked.length, 1);
+  equal(calls.find((c) => c.name === 'version_restore').args, { docId: fixture.docId, id: version.id });
+  await until(() => !S.state.modal, 'the history closing');
+  equal(S.state.doc.versions.map((v) => v.id), ['v-auto', version.id]);
+  L.render(null, host);
+  // What was replaced is listed as an automatic version, by what it preceded.
+  S.openModal('versions');
+  show(ModalHost);
+  await sleep();
+  assert(host.querySelector('.version.auto .version-name').textContent.includes('Before restoring “Sent to reviewers”'));
+  S.closeModal();
+  L.render(null, host);
+});
+await test('real DOM: the canvas shows comment pins on a slide and the banner among the layouts', async () => {
+  open();
+  S.goToSlide(second.id);
+  const { Canvas } = await import('../ui/js/canvas.js');
+  host.style.cssText = 'position:relative;display:flex;width:1100px;height:700px';
+  try {
+    show(Canvas);
+    await until(() => host.querySelector('.cz-slide [data-cz-id]'), 'the slide being drawn');
+    assert(host.querySelector('.cz-slide .cz-shared'), 'The master’s object is not on the canvas');
+    equal(host.querySelectorAll('.canvas-overlay .comment-pin').length, 2);
+    assert(!host.querySelector('.layout-banner'));
+    // The pin of a selected object leaves its resize handles within reach.
+    S.select([bodyEl.id]);
+    await until(() => host.querySelector('.sel-box'), 'the selection');
+    const pin = host.querySelector('.comment-pin:not(.on-slide)').getBoundingClientRect();
+    const box = host.querySelector('.sel-box').getBoundingClientRect();
+    equal([pin.width > 0, box.width > 0], [true, true]);
+    // A handle is 10px around its point: corners and the middles of the sides.
+    const points = [0, 0.5, 1].flatMap((fx) => [0, 0.5, 1].map((fy) => [box.left + box.width * fx, box.top + box.height * fy]));
+    for (const [x, y] of points) {
+      const clear = x + 6 < pin.left || x - 6 > pin.right || y + 6 < pin.top || y - 6 > pin.bottom;
+      assert(clear, `The pin covers the handle at ${Math.round(x)},${Math.round(y)}: ${JSON.stringify(pin)}`);
+    }
+    // And what the pointer finds on a handle is the handle (those in the window).
+    let reached = 0;
+    for (const handle of host.querySelectorAll('.sel-box .handle')) {
+      const r = handle.getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      const at = document.elementFromPoint(x, y);
+      assert(at === handle, `At the ${handle.className}: ${at?.tagName}.${at?.className}`);
+      reached++;
+    }
+    assert(reached > 0, 'No handle of the selection is in the window');
+    S.select([]);
+    assert(!host.querySelector('.layout-banner'));
+    await S.enterLayoutMode();
+    await until(() => host.querySelector('.layout-banner'), 'the layout banner');
+    assert(host.querySelector('.layout-banner').textContent.includes('Layout: Title & Content'));
+    equal(host.querySelectorAll('.comment-pin').length, 0);
+    // On its own layout the placeholder is an element like any other.
+    const placeholder = S.currentSlide().elements[0];
+    await until(() => host.querySelector(`.cz-slide [data-cz-id="${placeholder.id}"]`), 'the layout being drawn');
+    S.goToSlide('master');
+    await until(() => host.querySelector('.layout-banner').textContent.includes('Master'), 'the master');
+    assert(host.querySelector('.cz-slide [data-cz-id]') && !host.querySelector('.cz-slide .cz-shared'), 'On the master its objects are its own');
+    click(button(host.querySelector('.layout-banner'), 'Done'), 'Done');
+    await until(() => !S.state.layoutMode && host.querySelectorAll('.comment-pin').length === 2, 'the slide again');
+  } finally { host.style.cssText = ''; L.render(null, host); }
+});
+
+await test('real DOM: the toolbar and the commands reach references, layouts, comments and versions', async () => {
+  open();
+  const { Toolbar } = await import('../ui/js/toolbar.js');
+  const { COMMANDS, item } = await import('../ui/js/commands.js');
+  show(Toolbar);
+  click(button(host, 'Comments'), 'the Comments button');
+  equal(S.state.tab, 'comments');
+  L.render(null, host);
+  const ids = ['insert.citation', 'insert.references', 'doc.references', 'comment.add', 'layout.edit', 'layout.done', 'view.comments', 'file.versions', 'file.saveVersion'];
+  for (const id of ids) assert(COMMANDS.some((c) => c.id === id) && item(id).label, `Missing command: ${id}`);
+  const keys = COMMANDS.flatMap((c) => c.keys || []);
+  equal(keys.length, new Set(keys).size, 'Two commands share a shortcut');
+  equal([item('layout.edit').disabled, item('layout.done').disabled], [false, true]);
+  item('doc.references').run();
+  await until(() => S.state.modal?.type === 'references', 'the reference manager');
+  S.closeModal();
+  item('file.versions').run();
+  await until(() => S.state.modal?.type === 'versions', 'the version history');
+  S.closeModal();
+  S.set({ tab: 'format' });
+  item('comment.add').run();
+  await until(() => S.state.tab === 'comments' && S.state.commentFocus?.compose, 'the comment composer');
+  await item('layout.edit').run();
+  equal(S.state.layoutMode, true);
+  equal([item('layout.edit').disabled, item('layout.done').disabled], [true, false]);
+  await item('layout.done').run();
+  equal(S.state.layoutMode, false);
+});
+host.remove();
+} catch (e) { failed++; lines.push(e.stack); }
+document.getElementById('result').textContent = `${passed} passed; ${failed} failed\n` + lines.join('\n');
+document.body.dataset.result = failed ? 'fail' : 'pass';
+</script>

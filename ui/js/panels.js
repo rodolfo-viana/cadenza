@@ -75,6 +75,8 @@ export function TextPanel({ els, title = t('Text') }) {
   const scale = Math.min(deck().width / 1280, deck().height / 720);
   const single = els.length === 1 ? els[0] : null;
   const isText = els.every((e) => e.content.kind === 'text');
+  // A reference list is formatted as a whole: its text is not ours to edit.
+  const whole = els.some((e) => e.content.references);
 
   /** Applies an inline command, editing the whole text when not editing. */
   const inline = (cmd, value) => (isEditing() ? exec(cmd, value) : single && formatBox(single, cmd, value));
@@ -141,7 +143,9 @@ export function TextPanel({ els, title = t('Text') }) {
           { value: 'i', icon: 'italic', title: t('Italic (Ctrl+I)'), keepFocus: true },
           { value: 'u', icon: 'underline', title: t('Underline (Ctrl+U)'), keepFocus: true },
           { value: 's', icon: 'strikethrough', title: t('Strikethrough'), keepFocus: true },
-        ].map((o) => ({ ...o, active: (o.value === 'b' && boldActive) || (o.value === 'i' && italicActive) }))}
+        ]
+          .filter((o) => !whole || o.value === 'b' || o.value === 'i')
+          .map((o) => ({ ...o, active: (o.value === 'b' && boldActive) || (o.value === 'i' && italicActive) }))}
         onChange=${(v) => {
           if (v === 'b') isEditing() ? exec('bold') : toggleBoxes(els, 'bold');
           if (v === 'i') isEditing() ? exec('italic') : toggleBoxes(els, 'italic');
@@ -149,13 +153,15 @@ export function TextPanel({ els, title = t('Text') }) {
           if (v === 's') inline('strikeThrough');
         }}
       />
-      <${Segmented}
+      ${!whole &&
+      html`<${Segmented}
         value=${null}
         options=${[
           { value: 'ul', icon: 'list', title: t('Bulleted list'), keepFocus: true },
           { value: 'ol', icon: 'list-ordered', title: t('Numbered list'), keepFocus: true },
           { value: 'sup', icon: 'superscript', title: t('Superscript'), keepFocus: true },
           { value: 'math', icon: 'sigma', title: t('Inline equation ($…$)'), keepFocus: true },
+          { value: 'cite', icon: 'quote', title: t('Citation…'), keepFocus: true },
           { value: 'clear', icon: 'remove-formatting', title: t('Clear formatting'), keepFocus: true },
         ]}
         onChange=${(v) => {
@@ -167,10 +173,11 @@ export function TextPanel({ els, title = t('Text') }) {
             if (!isEditing() && single) beginTextEdit(canvasApi.view, single, null);
             insertInlineMath();
           }
+          if (v === 'cite') import('./references.js').then((m) => m.insertCitation());
         }}
-      />
+      />`}
     </div>
-    <${Hint}>${t('Math uses LaTeX, typeset with KaTeX.')} ${t('Inline equation:')} <code>$x^2$</code> · ${t('Centered equation:')} <code>$$…$$</code> · ${t('Dollar sign:')} <code>\$</code></${Hint}>
+    ${!whole && html`<${Hint}>${t('Math uses LaTeX, typeset with KaTeX.')} ${t('Inline equation:')} <code>$x^2$</code> · ${t('Centered equation:')} <code>$$…$$</code> · ${t('Dollar sign:')} <code>\$</code></${Hint}>`}
     ${editing && html`<${InlineExtras} />`}
     <${Row} label=${t('Align')}>
       <${Segmented}

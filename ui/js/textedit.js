@@ -5,7 +5,7 @@
 // steps of their own) and the SlideView leaves the edited element's content
 // alone while it is active.
 
-import { state, set, apply, registerFlush, registerHistorySync, seal, richOf, undo, redo } from './store.js';
+import { state, set, apply, registerFlush, registerHistorySync, seal, richOf, undo, redo, pageById } from './store.js';
 import { parseColor, toCss } from './controls.js';
 
 let session = null;
@@ -33,6 +33,9 @@ function placeCaret(node, point, selectAll) {
 
 /** Starts editing the text of a text box or shape. */
 export async function beginTextEdit(view, el, point = null, { selectAll = false } = {}) {
+  // A reference list is written by Rust from the references: there is no
+  // text of its own to edit (or to format, part by part).
+  if (el.content.references) return;
   const start = ++editStart;
   const docId = state.doc?.docId;
   const slide = state.slideId;
@@ -51,8 +54,9 @@ export async function beginTextEdit(view, el, point = null, { selectAll = false 
   if (wasEmpty) {
     node.innerHTML = '<p><br></p>';
     node.classList.remove('cz-empty');
-  } else if (node.querySelector('.cz-math-inline, .cz-math-display')) {
-    // Edit the LaTeX source ($…$), not the typeset formula.
+  } else if (node.querySelector('.cz-math-inline, .cz-math-display, .cz-cite')) {
+    // Edit the source ($…$, [@key]), not the typeset formula or the
+    // citation as it is shown.
     node.innerHTML = richOf(el).html;
   }
   node.setAttribute('contenteditable', 'true');
@@ -190,7 +194,7 @@ function commit(s) {
  * replaced, its pending edit has nowhere to go and must not block saving or
  * closing forever.
  */
-const elementOf = (s) => state.doc?.deck.slides.find((x) => x.id === s.slide)?.elements.find((e) => e.id === s.id);
+const elementOf = (s) => pageById(s.slide)?.elements.find((e) => e.id === s.id);
 const elementExists = (s) => !!elementOf(s);
 
 async function commitText(s) {
@@ -471,6 +475,33 @@ function insertMath(display) {
   return true;
 }
 
+/** Where the caret is (or last was) in the text being edited, to come back to. */
+export const caretRange = () => session?.range?.cloneRange() || null;
+
+/**
+ * Inserts the source of a citation ("[@key]") at `range`, the caret as it
+ * was when the picker opened: its dialog has had the focus meanwhile, and
+ * the focus coming back to the text puts the caret at its start.
+ */
+export function insertCitation(source, range = null) {
+  if (!session || !source) return false;
+  const sel = window.getSelection();
+  const at = range && session.node.contains(range.startContainer) && session.node.contains(range.endContainer) ? range : null;
+  const inside = sel.rangeCount > 0 && session.node.contains(sel.anchorNode);
+  session.node.focus({ preventScroll: true });
+  if (at || (!inside && session.range)) {
+    sel.removeAllRanges();
+    sel.addRange(at || session.range);
+  }
+  // "word[@key]" reads "word[1]" on the slide: after a word, a space first.
+  const caret = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const before = caret?.startContainer.nodeType === Node.TEXT_NODE ? caret.startContainer.data.slice(0, caret.startOffset).slice(-1) : '';
+  const spaced = before && !/[\s\u00a0([{"'“‘«—–/-]/.test(before) ? ' ' + source : source;
+  const ok = asStep(session, () => document.execCommand('insertText', false, spaced));
+  onSelectionChange();
+  return ok;
+}
+
 /** Wraps the selection in a link (or removes links when `url` is empty). */
 export function setLink(url) {
   if (!session) return;
@@ -504,7 +535,7 @@ export async function beginTableEdit(view, el, point = null) {
   const cells = [...table.querySelectorAll('td, th')];
   for (const c of cells) {
     // Show the LaTeX source of typeset math while editing.
-    if (c.querySelector('.cz-math-inline, .cz-math-display')) {
+    if (c.querySelector('.cz-math-inline, .cz-math-display, .cz-cite')) {
       c.innerHTML = el.content.rows[Number(c.dataset.r)]?.[Number(c.dataset.c)] ?? c.innerHTML;
     }
     c.setAttribute('contenteditable', 'true');

@@ -104,6 +104,15 @@ fn wrap_text(text: &str, out: &mut String) {
     }
 }
 
+/// Length of the math (or of the escaped dollar) at the start of `r`, for
+/// readers of other inline syntax, which leave math alone.
+pub(crate) fn skip_len(r: &str) -> Option<usize> {
+    if r.starts_with("\\$") {
+        return Some(2);
+    }
+    match_at(r).map(|(len, _, _)| len)
+}
+
 /// A math expression starting at `r`: (consumed length, latex, display).
 fn match_at(r: &str) -> Option<(usize, &str, bool)> {
     for (open, close, display) in [("$$", "$$", true), ("\\[", "\\]", true), ("\\(", "\\)", false)] {

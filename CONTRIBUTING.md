@@ -166,10 +166,12 @@ into every language, but please say so in the description. To add a language, ad
   node tools/check_js.cjs
   node --experimental-vm-modules --test tools/test_ui.cjs tools/test_data_source.cjs \
     tools/test_diagram_visual.cjs tools/test_diagram_edits.cjs \
-    tools/test_math_edits.cjs tools/test_print_media.cjs tools/test_pptx_actions.cjs
+    tools/test_math_edits.cjs tools/test_print_media.cjs tools/test_pptx_actions.cjs \
+    tools/test_authoring.cjs
   python3 tools/test_browser_runner.py
   python3 tools/test_ci_install_deps.py
   python3 tools/test_browser.py --page test_editing.html
+  python3 tools/test_browser.py --page test_authoring.html
   python3 tools/test_browser.py --page test_diagrams.html
   python3 tools/test_browser.py --page test_math_editor.html
   python3 tools/test_browser.py --page test_transition_preview.html

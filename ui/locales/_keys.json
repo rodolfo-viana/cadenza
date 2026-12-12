@@ -1,5 +1,11 @@
 [
  {
+  "key": "(no title)",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "+ Add row",
   "files": [
    "panels.js"
@@ -9,6 +15,12 @@
   "key": "+ error",
   "files": [
    "chartdata.js"
+  ]
+ },
+ {
+  "key": "0 = all the rest",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -39,6 +51,18 @@
   "key": "A dashed line across the chart at a value, such as a target.",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "A long list goes on in another box: start that one where this one ends.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "A presentation needs at least one layout",
+  "files": [
+   "masters.rs"
   ]
  },
  {
@@ -120,6 +144,18 @@
   ]
  },
  {
+  "key": "Add Comment",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Add Comment…",
+  "files": [
+   "commands.js"
+  ]
+ },
+ {
   "key": "Add connection",
   "files": [
    "visual-diagram-editor.js"
@@ -139,9 +175,22 @@
   ]
  },
  {
+  "key": "Add or import references first.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Add photo credit",
   "files": [
    "media.js"
+  ]
+ },
+ {
+  "key": "Add Reference",
+  "files": [
+   "references.js",
+   "ops.rs"
   ]
  },
  {
@@ -188,6 +237,12 @@
   ]
  },
  {
+  "key": "Added to the layout",
+  "files": [
+   "actions.js"
+  ]
+ },
+ {
   "key": "Added “{name}” to My Themes",
   "files": [
    "themebuilder.js"
@@ -212,6 +267,18 @@
   ]
  },
  {
+  "key": "Adds a text box that lists the works cited, on this slide",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Add…",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Africa",
   "files": [
    "charts.js"
@@ -222,7 +289,8 @@
   "files": [
    "canvas.js",
    "math-panel.js",
-   "panels.js"
+   "panels.js",
+   "ops.rs"
   ]
  },
  {
@@ -346,9 +414,21 @@
   ]
  },
  {
+  "key": "All ({n})",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
   "key": "All at once",
   "files": [
    "animation-panel.js"
+  ]
+ },
+ {
+  "key": "All references",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -361,6 +441,12 @@
   "key": "All slides are skipped — there is nothing to export.",
   "files": [
    "pptx-export.js"
+  ]
+ },
+ {
+  "key": "All slides are skipped — there is nothing to present.",
+  "files": [
+   "lib.rs"
   ]
  },
  {
@@ -388,6 +474,12 @@
   ]
  },
  {
+  "key": "An entry whose key the presentation already has replaces that reference.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "An image could not be loaded for export",
   "files": [
    "pptx-capture.js"
@@ -404,6 +496,13 @@
   "files": [
    "pptx_import/drawing.rs"
   ]
+ },
+ {
+  "key": "and {n} more slides",
+  "files": [
+   "versions.js"
+  ],
+  "one": "and {n} more slide"
  },
  {
   "key": "Angle",
@@ -441,6 +540,24 @@
   "key": "Animate…",
   "files": [
    "canvas.js"
+  ]
+ },
+ {
+  "key": "Animations and transitions are set on slides. A layout gives its slides their objects, where they are and how they look.",
+  "files": [
+   "inspector.js"
+  ]
+ },
+ {
+  "key": "Anonymous",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Another reference already has this key",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -532,7 +649,8 @@
   "files": [
    "canvas.js",
    "commands.js",
-   "panels.js"
+   "panels.js",
+   "ops.rs"
   ]
  },
  {
@@ -584,6 +702,18 @@
   "files": [
    "inspector.js",
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Authors (one per line: Family name, Given names)",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Author–year (Silva, 2024)",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -688,6 +818,18 @@
   ]
  },
  {
+  "key": "Before a restore",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Before restoring “{name}”",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
   "key": "Big Image",
   "files": [
    "layouts.rs"
@@ -770,6 +912,18 @@
   "key": "Bold (Ctrl+B)",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "Book",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Book chapter",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -1054,10 +1208,12 @@
  {
   "key": "Cancel",
   "files": [
+   "comments.js",
    "crop.js",
    "dialogs.js",
    "formatpainter.js",
    "pptx-dialog.js",
+   "references.js",
    "themebuilder.js",
    "updates.js"
   ]
@@ -1093,9 +1249,27 @@
   ]
  },
  {
+  "key": "Cannot keep the version",
+  "files": [
+   "versions.rs"
+  ]
+ },
+ {
   "key": "Cannot open PowerPoint presentation",
   "files": [
    "pptx_import/archive.rs"
+  ]
+ },
+ {
+  "key": "Cannot read the version history",
+  "files": [
+   "package.rs"
+  ]
+ },
+ {
+  "key": "Cannot save: media is missing in these layouts: {layouts}. Replace or delete it, then save again.",
+  "files": [
+   "package.rs"
   ]
  },
  {
@@ -1108,6 +1282,12 @@
   "key": "Cannot save: the files of these embedded fonts are missing: {fonts}. Remove them under Document > Typography, then save again.",
   "files": [
    "package.rs"
+  ]
+ },
+ {
+  "key": "Cannot write the version history",
+  "files": [
+   "versions.rs"
   ]
  },
  {
@@ -1161,6 +1341,68 @@
   "key": "Centered equation:",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "Change",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Change Citation Style",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Change Document",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Change Layout",
+  "files": [
+   "navigator.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Change Slide",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Change Slide Size",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Change Theme",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Changed on this slide: it no longer follows the layout “{name}” for what you changed.",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
+  "key": "Changes here reach {n} slides",
+  "files": [
+   "masters.js"
+  ],
+  "one": "Changes here reach {n} slide"
+ },
+ {
+  "key": "Changing the key also changes it in every citation.",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -1321,6 +1563,51 @@
   ]
  },
  {
+  "key": "Citation key",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Citation style",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Citations",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Citation…",
+  "files": [
+   "commands.js",
+   "panels.js"
+  ]
+ },
+ {
+  "key": "Cited in the slides without a reference:",
+  "files": [
+   "references.js"
+  ],
+  "one": "Cited in the slides without a reference:"
+ },
+ {
+  "key": "Cited without a reference:",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Cited {n} times",
+  "files": [
+   "references.js"
+  ],
+  "one": "Cited {n} time"
+ },
+ {
   "key": "Class",
   "files": [
    "diagrams.js"
@@ -1360,6 +1647,12 @@
   ]
  },
  {
+  "key": "Click in a text first: the citation goes where the caret is.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Click on the slide to add points; press Enter or double-click to finish, Esc to cancel. Drag the points to adjust the path.",
   "files": [
    "animation-panel.js"
@@ -1368,6 +1661,7 @@
  {
   "key": "Click to add text",
   "files": [
+   "masters.js",
    "slideview.js"
   ]
  },
@@ -1379,7 +1673,8 @@
    "pptx-dialog.js",
    "present.js",
    "ui.js",
-   "updates.js"
+   "updates.js",
+   "versions.js"
   ]
  },
  {
@@ -1472,6 +1767,68 @@
   "key": "Command Palette…",
   "files": [
    "commands.js"
+  ]
+ },
+ {
+  "key": "comment not found",
+  "files": [
+   "comments.rs"
+  ]
+ },
+ {
+  "key": "Comment on this slide…",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Comment on “{name}”…",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Commenting as",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Comments",
+  "files": [
+   "comments.js",
+   "inspector.js",
+   "toolbar.js"
+  ]
+ },
+ {
+  "key": "Comments are saved in the presentation file. The audience never sees them: they are in no presentation, export or print.",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Comments Inspector",
+  "files": [
+   "commands.js"
+  ]
+ },
+ {
+  "key": "comments::Comment",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "comments::Open",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Conference paper",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -1662,9 +2019,21 @@
   ]
  },
  {
+  "key": "Could not write the PDF",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
   "key": "Countries",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "Create",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -1690,7 +2059,8 @@
   "files": [
    "canvas.js",
    "crop.js",
-   "panels.js"
+   "panels.js",
+   "ops.rs"
   ]
  },
  {
@@ -1755,6 +2125,12 @@
   ]
  },
  {
+  "key": "Custom Layout",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
   "key": "Customize…",
   "files": [
    "inspector.js"
@@ -1763,7 +2139,9 @@
  {
   "key": "Cut",
   "files": [
-   "canvas.js"
+   "actions.js",
+   "canvas.js",
+   "ops.rs"
   ]
  },
  {
@@ -1873,7 +2251,19 @@
  {
   "key": "Delete",
   "files": [
-   "commands.js"
+   "commands.js",
+   "comments.js",
+   "masters.js",
+   "references.js",
+   "versions.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Delete Comment",
+  "files": [
+   "comments.js",
+   "ops.rs"
   ]
  },
  {
@@ -1883,10 +2273,86 @@
   ]
  },
  {
+  "key": "Delete History",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Delete History…",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Delete Layout",
+  "files": [
+   "masters.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Delete Reference",
+  "files": [
+   "references.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Delete References",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "Delete Slide",
   "files": [
+   "actions.js",
    "commands.js",
-   "navigator.js"
+   "navigator.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Delete Slides",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Delete the version “{name}”?",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Delete the whole version history? The presentation itself stays as it is.",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Delete this comment and its replies?",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Delete this comment?",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Delete this reply?",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Delete Version",
+  "files": [
+   "versions.js"
   ]
  },
  {
@@ -1895,6 +2361,12 @@
    "navigator.js"
   ],
   "one": "Delete {n} Slide"
+ },
+ {
+  "key": "Deleted object: {name}",
+  "files": [
+   "comments.js"
+  ]
  },
  {
   "key": "Delivery",
@@ -2005,6 +2477,7 @@
  {
   "key": "Document",
   "files": [
+   "commands.js",
    "inspector.js",
    "toolbar.js"
   ]
@@ -2019,6 +2492,21 @@
   "key": "Dollar sign:",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "Done",
+  "files": [
+   "masters.js",
+   "navigator.js",
+   "references.js"
+  ]
+ },
+ {
+  "key": "Done Editing Layouts",
+  "files": [
+   "commands.js",
+   "masters.js"
   ]
  },
  {
@@ -2157,13 +2645,22 @@
   "key": "Duplicate",
   "files": [
    "commands.js",
-   "themebuilder.js"
+   "masters.js",
+   "themebuilder.js",
+   "ops.rs"
   ]
  },
  {
   "key": "Duplicate for Magic Move",
   "files": [
    "animation-panel.js"
+  ]
+ },
+ {
+  "key": "Duplicate Layout",
+  "files": [
+   "masters.js",
+   "ops.rs"
   ]
  },
  {
@@ -2181,7 +2678,8 @@
  {
   "key": "Duplicate Slide",
   "files": [
-   "commands.js"
+   "commands.js",
+   "ops.rs"
   ]
  },
  {
@@ -2215,6 +2713,12 @@
   ]
  },
  {
+  "key": "Each slide fills in its own copy",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
   "key": "Each “|” is a click during the presentation that highlights those lines.",
   "files": [
    "panels.js"
@@ -2235,7 +2739,10 @@
  {
   "key": "Edit",
   "files": [
-   "commands.js"
+   "commands.js",
+   "comments.js",
+   "references.js",
+   "ops.rs"
   ]
  },
  {
@@ -2252,9 +2759,29 @@
   ]
  },
  {
+  "key": "Edit Comment",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "Edit current data as CSV…",
   "files": [
    "datasource-panel.js"
+  ]
+ },
+ {
+  "key": "Edit Layouts",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Edit Layouts…",
+  "files": [
+   "commands.js",
+   "masters.js",
+   "navigator.js"
   ]
  },
  {
@@ -2273,6 +2800,13 @@
   "key": "Edit original CSV…",
   "files": [
    "datasource-panel.js"
+  ]
+ },
+ {
+  "key": "Edit Reference",
+  "files": [
+   "references.js",
+   "ops.rs"
   ]
  },
  {
@@ -2306,9 +2840,21 @@
   ]
  },
  {
+  "key": "Editing layouts gives the presentation a master and layouts of its own: a logo or a title style set there reaches every slide.",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
   "key": "Effect",
   "files": [
    "animation-panel.js"
+  ]
+ },
+ {
+  "key": "element not found",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -2471,6 +3017,12 @@
   ]
  },
  {
+  "key": "Every comment on this slide is resolved.",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
   "key": "Every country in its true size",
   "files": [
    "panels.js"
@@ -2498,6 +3050,12 @@
   "key": "Expected a binary presentation",
   "files": [
    "pptx.rs"
+  ]
+ },
+ {
+  "key": "Expected binary data",
+  "files": [
+   "lib.rs"
   ]
  },
  {
@@ -2564,6 +3122,12 @@
   ]
  },
  {
+  "key": "Export References",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Export reveal.js Theme CSS",
   "files": [
    "themebuilder.js"
@@ -2594,6 +3158,12 @@
   ]
  },
  {
+  "key": "Exported the references",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Exported website folder",
   "files": [
    "actions.js"
@@ -2609,6 +3179,12 @@
   "key": "Exporting…",
   "files": [
    "actions.js"
+  ]
+ },
+ {
+  "key": "Export…",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -2790,6 +3366,12 @@
   "key": "Focus",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "Follows the layout “{name}”.",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -3059,7 +3641,8 @@
  {
   "key": "Group",
   "files": [
-   "commands.js"
+   "commands.js",
+   "ops.rs"
   ]
  },
  {
@@ -3302,9 +3885,21 @@
   ]
  },
  {
+  "key": "History…",
+  "files": [
+   "inspector.js"
+  ]
+ },
+ {
   "key": "Hollow circle",
   "files": [
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "How many",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -3386,6 +3981,24 @@
   ]
  },
  {
+  "key": "Import",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Import a BibTeX file (.bib) from your reference manager, or add works by hand. Then cite them in any text.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Import BibTeX…",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Import Markdown",
   "files": [
    "actions.js"
@@ -3408,6 +4021,13 @@
   "files": [
    "commands.js",
    "welcome.js"
+  ]
+ },
+ {
+  "key": "Import References",
+  "files": [
+   "references.js",
+   "ops.rs"
   ]
  },
  {
@@ -3453,6 +4073,18 @@
   ]
  },
  {
+  "key": "In a table, type the citation: [@key].",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "In running text: Author [1]",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "In this presentation",
   "files": [
    "controls.js"
@@ -3483,7 +4115,9 @@
    "canvas.js",
    "commands.js",
    "inspector.js",
-   "media.js"
+   "media.js",
+   "references.js",
+   "ops.rs"
   ]
  },
  {
@@ -3493,16 +4127,89 @@
   ]
  },
  {
+  "key": "Insert Chart",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Citation",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Insert Code",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Diagram",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Equation",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "Insert Image",
   "files": [
    "actions.js",
-   "media.js"
+   "media.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Line",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Live Camera",
+  "files": [
+   "ops.rs"
   ]
  },
  {
   "key": "Insert Online Video",
   "files": [
    "actions.js"
+  ]
+ },
+ {
+  "key": "Insert Reference List",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Insert References",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Shape",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Table",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Text",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -3533,7 +4240,14 @@
   "key": "Insert Video",
   "files": [
    "actions.js",
-   "media.js"
+   "media.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Insert Web Page",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -3729,6 +4443,18 @@
   ]
  },
  {
+  "key": "Journal article",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Journal, proceedings or book",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "just now",
   "files": [
    "util.js"
@@ -3739,6 +4465,12 @@
   "files": [
    "panels.js",
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Keep a named copy of the presentation as it is now, to look at later or go back to.",
+  "files": [
+   "inspector.js"
   ]
  },
  {
@@ -3793,6 +4525,12 @@
   ]
  },
  {
+  "key": "Latest: {name}",
+  "files": [
+   "inspector.js"
+  ]
+ },
+ {
   "key": "LaTeX",
   "files": [
    "math-panel.js"
@@ -3805,6 +4543,37 @@
   ]
  },
  {
+  "key": "Layout",
+  "files": [
+   "inspector.js",
+   "masters.js"
+  ]
+ },
+ {
+  "key": "Layout name",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
+  "key": "layout not found",
+  "files": [
+   "masters.rs"
+  ]
+ },
+ {
+  "key": "Layout: {name}",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
+  "key": "Layouts",
+  "files": [
+   "navigator.js"
+  ]
+ },
+ {
   "key": "Learn more",
   "files": [
    "diagram-panel.js"
@@ -3814,6 +4583,12 @@
   "key": "Leave empty to follow the data.",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "Leave the layouts to paste slides.",
+  "files": [
+   "actions.js"
   ]
  },
  {
@@ -4015,7 +4790,8 @@
  {
   "key": "Loading…",
   "files": [
-   "transition-preview-panel.js"
+   "transition-preview-panel.js",
+   "versions.js"
   ]
  },
  {
@@ -4034,6 +4810,7 @@
  {
   "key": "lock poisoned",
   "files": [
+   "lib.rs",
    "secrets.rs"
   ]
  },
@@ -4100,6 +4877,12 @@
   ]
  },
  {
+  "key": "Made from author and year if left empty",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Made with {tauri}, {reveal} (MIT), {katex} (MIT), {highlight} (BSD), {preact} (MIT) and {lucide} icons (ISC).",
   "files": [
    "dialogs.js"
@@ -4140,6 +4923,12 @@
   ]
  },
  {
+  "key": "Manage References…",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Map",
   "files": [
    "panels.js",
@@ -4168,6 +4957,13 @@
   "key": "Marker size",
   "files": [
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Master",
+  "files": [
+   "inspector.js",
+   "masters.js"
   ]
  },
  {
@@ -4358,9 +5154,27 @@
   ]
  },
  {
+  "key": "Move",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Move Slides",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "Move without snapping",
   "files": [
    "dialogs.js"
+  ]
+ },
+ {
+  "key": "Moving or restyling a placeholder moves and restyles its copies on every slide that has not changed them.",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -4380,7 +5194,14 @@
  {
   "key": "Name",
   "files": [
+   "masters.js",
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Name this version (for example “Sent to reviewers”)",
+  "files": [
+   "versions.js"
   ]
  },
  {
@@ -4450,6 +5271,14 @@
   ]
  },
  {
+  "key": "New Layout",
+  "files": [
+   "masters.js",
+   "navigator.js",
+   "ops.rs"
+  ]
+ },
+ {
   "key": "New Presentation",
   "files": [
    "welcome.js"
@@ -4472,7 +5301,8 @@
   "key": "New Slide",
   "files": [
    "commands.js",
-   "navigator.js"
+   "navigator.js",
+   "ops.rs"
   ]
  },
  {
@@ -4542,6 +5372,12 @@
   ]
  },
  {
+  "key": "No comments on this slide. Select an object to comment on it, or comment on the slide as a whole.",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
   "key": "No fill",
   "files": [
    "panels.js"
@@ -4550,7 +5386,8 @@
  {
   "key": "No matches",
   "files": [
-   "dialogs.js"
+   "dialogs.js",
+   "references.js"
   ]
  },
  {
@@ -4561,9 +5398,39 @@
   ]
  },
  {
+  "key": "No presentation is open",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
+  "key": "No presentation is open in this window",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
+  "key": "No references were found in the BibTeX text",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "No slide is selected",
   "files": [
    "clipboard.rs"
+  ]
+ },
+ {
+  "key": "No slide uses it yet",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
+  "key": "No slide uses it yet.",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -4579,6 +5446,18 @@
   ]
  },
  {
+  "key": "No update was found.",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
+  "key": "No versions yet.",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
   "key": "Noncanonical PPTX part path",
   "files": [
    "pptx_import/archive.rs"
@@ -4589,8 +5468,15 @@
   "files": [
    "animation-panel.js",
    "charts.js",
+   "masters.js",
    "panels.js",
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "None yet",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -4604,6 +5490,18 @@
   "key": "North America",
   "files": [
    "charts.js"
+  ]
+ },
+ {
+  "key": "Not an image",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Not cited yet",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -4643,9 +5541,33 @@
   ]
  },
  {
+  "key": "Nothing is cited yet. Cite a work in any text with [@key].",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "nothing to duplicate",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "nothing to move",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "Nudge 1 px (Shift: 10 px)",
   "files": [
    "dialogs.js"
+  ]
+ },
+ {
+  "key": "Numbered [1]",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -4658,6 +5580,18 @@
   "key": "Numbering style",
   "files": [
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Numbers follow the order of first citation.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Objects on the master show on every slide as they are.",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -4782,6 +5716,12 @@
   "key": "Open a video to insert it",
   "files": [
    "browse.rs"
+  ]
+ },
+ {
+  "key": "Open comments elsewhere",
+  "files": [
+   "comments.js"
   ]
  },
  {
@@ -4943,6 +5883,12 @@
   ]
  },
  {
+  "key": "Other (web page, preprint…)",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Out step",
   "files": [
    "animation-panel.js"
@@ -4975,6 +5921,12 @@
   ]
  },
  {
+  "key": "p. 12",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Padding",
   "files": [
    "panels.js"
@@ -4984,6 +5936,24 @@
   "key": "Page address",
   "files": [
    "actions.js"
+  ]
+ },
+ {
+  "key": "Page or note",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Pages",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Paint Format",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -5033,13 +6003,26 @@
   "key": "Paste",
   "files": [
    "canvas.js",
-   "navigator.js"
+   "navigator.js",
+   "ops.rs"
   ]
  },
  {
   "key": "Paste a YouTube or Vimeo link",
   "files": [
    "media.rs"
+  ]
+ },
+ {
+  "key": "Paste BibTeX",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "Paste BibTeX…",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -5058,6 +6041,12 @@
   "key": "Paste or open data in CSV form and pick the chart to make from it.",
   "files": [
    "panels.js"
+  ]
+ },
+ {
+  "key": "Paste Slides",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -5125,6 +6114,24 @@
   "files": [
    "diagrams.js",
    "chart.rs"
+  ]
+ },
+ {
+  "key": "Placeholder",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
+  "key": "placeholder::Prompt",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
+  "key": "Placeholders are filled in on each slide. Other objects show on every slide of this layout as they are.",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -5561,9 +6568,21 @@
   ]
  },
  {
+  "key": "Publisher",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Push (slide)",
   "files": [
    "animation-panel.js"
+  ]
+ },
+ {
+  "key": "Puts every object back where and how the layout has it",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -5658,6 +6677,33 @@
   ]
  },
  {
+  "key": "Reference List",
+  "files": [
+   "commands.js",
+   "references.js"
+  ]
+ },
+ {
+  "key": "reference::Issue",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "References",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "References…",
+  "files": [
+   "canvas.js",
+   "commands.js",
+   "references.js"
+  ]
+ },
+ {
   "key": "Remove",
   "files": [
    "animation-panel.js",
@@ -5737,6 +6783,31 @@
   ]
  },
  {
+  "key": "Rename",
+  "files": [
+   "masters.js",
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Rename Layout",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
+  "key": "Rename Version",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Rename…",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
   "key": "Rendering diagram…",
   "files": [
    "slideview.js"
@@ -5749,6 +6820,24 @@
   ]
  },
  {
+  "key": "Reopen",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Reopen Comment",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Reorder Builds",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "Replace",
   "files": [
    "findreplace.js"
@@ -5758,7 +6847,8 @@
   "key": "Replace All",
   "files": [
    "actions.js",
-   "findreplace.js"
+   "findreplace.js",
+   "ops.rs"
   ]
  },
  {
@@ -5766,6 +6856,18 @@
   "files": [
    "canvas.js",
    "inspector.js"
+  ]
+ },
+ {
+  "key": "Replace Presentation",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Replace Text",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -5799,8 +6901,33 @@
   ]
  },
  {
+  "key": "Reply",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Reply to Comment",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Reply…",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Report",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Reset",
   "files": [
+   "masters.js",
    "presenter.html"
   ]
  },
@@ -5817,15 +6944,66 @@
   ]
  },
  {
+  "key": "Reset to Layout",
+  "files": [
+   "canvas.js",
+   "masters.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Resize",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
   "key": "Resize crop",
   "files": [
    "crop.js"
   ]
  },
  {
+  "key": "Resolve",
+  "files": [
+   "comments.js"
+  ]
+ },
+ {
+  "key": "Resolve Comment",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Restore",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
   "key": "Restore defaults",
   "files": [
    "teleprompter.js"
+  ]
+ },
+ {
+  "key": "Restore This Version",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Restore Version",
+  "files": [
+   "versions.js",
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "Restored “{name}”",
+  "files": [
+   "versions.js"
   ]
  },
  {
@@ -5850,6 +7028,13 @@
   "key": "reveal.js CSS…",
   "files": [
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Review",
+  "files": [
+   "commands.js",
+   "dialogs.js"
   ]
  },
  {
@@ -5967,8 +7152,16 @@
   "key": "Save",
   "files": [
    "commands.js",
+   "comments.js",
    "dialogs.js",
-   "media.js"
+   "media.js",
+   "references.js"
+  ]
+ },
+ {
+  "key": "Save a version before a big change, or when you send the presentation to someone: you can look at it later and go back to it.",
+  "files": [
+   "versions.js"
   ]
  },
  {
@@ -6011,6 +7204,20 @@
   "key": "Save to My Themes",
   "files": [
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Save Version",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Save Version…",
+  "files": [
+   "commands.js",
+   "inspector.js",
+   "versions.js"
   ]
  },
  {
@@ -6060,6 +7267,12 @@
   "key": "Scroll view (web page style)",
   "files": [
    "inspector.js"
+  ]
+ },
+ {
+  "key": "Search author, title, year…",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -6156,6 +7369,12 @@
   "key": "Select an area of the original image. Drag the area to reposition it. Rotation, flips and the frame stay unchanged.",
   "files": [
    "crop.js"
+  ]
+ },
+ {
+  "key": "Select the object",
+  "files": [
+   "comments.js"
   ]
  },
  {
@@ -6267,6 +7486,12 @@
   ]
  },
  {
+  "key": "Show",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "Show / Hide Guides",
   "files": [
    "commands.js"
@@ -6318,7 +7543,8 @@
   "key": "Show in Folder",
   "files": [
    "actions.js",
-   "present.js"
+   "present.js",
+   "references.js"
   ]
  },
  {
@@ -6346,6 +7572,12 @@
   ]
  },
  {
+  "key": "Show the master’s objects and background",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
   "key": "Show the teleprompter in the presenter display (scrolls your speaker notes)",
   "files": [
    "dialogs.js"
@@ -6355,6 +7587,12 @@
   "key": "Showing the first 500 results. All occurrences are included in Replace All.",
   "files": [
    "findreplace.js"
+  ]
+ },
+ {
+  "key": "Shown on every slide of this layout, as it is. Turn this on to make it a box each slide fills in.",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -6431,6 +7669,8 @@
  {
   "key": "slide not found",
   "files": [
+   "masters.rs",
+   "ops.rs",
    "textchange.rs"
   ]
  },
@@ -6490,6 +7730,18 @@
   "files": [
    "dialogs.js",
    "inspector.js"
+  ]
+ },
+ {
+  "key": "Slides of this version",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Slides use this layout. Give them another layout first.",
+  "files": [
+   "masters.rs"
   ]
  },
  {
@@ -6709,6 +7961,12 @@
   "key": "Star",
   "files": [
    "shapes.rs"
+  ]
+ },
+ {
+  "key": "Start at",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -7046,6 +8304,24 @@
   ]
  },
  {
+  "key": "The BibTeX text has too many entries (maximum 5000)",
+  "files": [
+   "bibtex.rs"
+  ]
+ },
+ {
+  "key": "The BibTeX text is damaged: too many of its entries cannot be read",
+  "files": [
+   "bibtex.rs"
+  ]
+ },
+ {
+  "key": "The BibTeX text is too large (maximum 8 MB)",
+  "files": [
+   "bibtex.rs"
+  ]
+ },
+ {
   "key": "The chart appears at step {first}, then one column per step until step {last}.",
   "files": [
    "animation-panel.js"
@@ -7085,6 +8361,12 @@
   "key": "The charts you can make from your data appear here.",
   "files": [
    "datachart.js"
+  ]
+ },
+ {
+  "key": "The comment is empty",
+  "files": [
+   "comments.rs"
   ]
  },
  {
@@ -7179,6 +8461,18 @@
   ]
  },
  {
+  "key": "The file is too large for a reference list (over 8 MB).",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
+  "key": "The file is too large to chart (over 20 MB).",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
   "key": "The first column holds the X values. Each other column is a group of points.",
   "files": [
    "panels.js"
@@ -7200,6 +8494,18 @@
   "key": "The link did not open — check that it is complete and public",
   "files": [
    "media.rs"
+  ]
+ },
+ {
+  "key": "The list is written by Cadenza from the references: it follows the citations as you add or move them.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "The Markdown file has no content",
+  "files": [
+   "lib.rs"
   ]
  },
  {
@@ -7275,6 +8581,12 @@
   ]
  },
  {
+  "key": "The presentation goes back to “{name}”. What you have now is kept as a version of its own, and Undo brings it back.",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
   "key": "The presentation has no slides.",
   "files": [
    "pptx-dialog.js"
@@ -7284,6 +8596,18 @@
   "key": "The presentation is missing deck.json",
   "files": [
    "package.rs"
+  ]
+ },
+ {
+  "key": "The presentation is no longer open",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
+  "key": "The presentation is too large to keep as a version (maximum 64 MB).",
+  "files": [
+   "versions.rs"
   ]
  },
  {
@@ -7305,6 +8629,12 @@
   ]
  },
  {
+  "key": "The slide has no layout",
+  "files": [
+   "masters.rs"
+  ]
+ },
+ {
   "key": "The slide image could not be prepared in time",
   "files": [
    "pptx.rs"
@@ -7314,6 +8644,12 @@
   "key": "The slide is showing the last rendered diagram. Its drawing does not yet match the current source.",
   "files": [
    "diagram-panel.js"
+  ]
+ },
+ {
+  "key": "The slide shows the objects and the background of its layout and of the master. What you move or restyle here stays as you set it.",
+  "files": [
+   "masters.js"
   ]
  },
  {
@@ -7341,9 +8677,33 @@
   ]
  },
  {
+  "key": "The update hasn't been downloaded.",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
   "key": "The update was not installed: some changes could not be kept. Check them, then try again.",
   "files": [
    "updates.js"
+  ]
+ },
+ {
+  "key": "The version history is too large (maximum 512 MB). Delete versions to keep another.",
+  "files": [
+   "versions.rs"
+  ]
+ },
+ {
+  "key": "The version is damaged",
+  "files": [
+   "versions.rs"
+  ]
+ },
+ {
+  "key": "The version is no longer available",
+  "files": [
+   "versions.rs"
   ]
  },
  {
@@ -7356,6 +8716,12 @@
   "key": "The website closed unexpectedly (a problem in the system web engine). Your presentation is safe.",
   "files": [
    "main.js"
+  ]
+ },
+ {
+  "key": "The works you cite appear here",
+  "files": [
+   "slideview.js"
   ]
  },
  {
@@ -7527,9 +8893,33 @@
   ]
  },
  {
+  "key": "There are no references to export",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
+  "key": "Thesis",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "This appearance is preserved as a static image because its properties do not map faithfully to native PowerPoint objects.",
   "files": [
    "pptx-export.js"
+  ]
+ },
+ {
+  "key": "This comment has too many replies",
+  "files": [
+   "comments.rs"
+  ]
+ },
+ {
+  "key": "This copy of Cadenza can't update itself.",
+  "files": [
+   "lib.rs"
   ]
  },
  {
@@ -7587,6 +8977,49 @@
   ]
  },
  {
+  "key": "This presentation already keeps 50 versions. Delete one to save another.",
+  "files": [
+   "versions.rs"
+  ]
+ },
+ {
+  "key": "This presentation has no references yet.",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "This presentation has too many layouts",
+  "files": [
+   "masters.rs"
+  ]
+ },
+ {
+  "key": "This presentation has too many references",
+  "files": [
+   "ops.rs"
+  ]
+ },
+ {
+  "key": "This presentation is already open in another window.",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
+  "key": "This reference is cited {n} times. Its citations will show “{key}?” until they are removed.",
+  "files": [
+   "references.js"
+  ],
+  "one": "This reference is cited {n} time. Its citations will show “{key}?” until they are removed."
+ },
+ {
+  "key": "This slide has too many comments",
+  "files": [
+   "comments.rs"
+  ]
+ },
+ {
   "key": "This source contains LaTeX that the visual editor cannot interpret. Edit it in the LaTeX tab to preserve its contents.",
   "files": [
    "mathlive-editor.js"
@@ -7602,6 +9035,12 @@
   "key": "This video is private, removed or cannot be embedded",
   "files": [
    "media.rs"
+  ]
+ },
+ {
+  "key": "Tick several works to cite them together. Enter inserts the highlighted one.",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -7628,6 +9067,7 @@
    "commands.js",
    "inspector.js",
    "panels.js",
+   "references.js",
    "toolbar.js",
    "layouts.rs"
   ]
@@ -7652,6 +9092,18 @@
    "panels.js",
    "themebuilder.js",
    "visual-diagram-editor.js"
+  ]
+ },
+ {
+  "key": "To cite, type the key in a text:",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
+  "key": "To name the author in the sentence, type:",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -7689,6 +9141,12 @@
   "key": "Tracking",
   "files": [
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Transform Group",
+  "files": [
+   "ops.rs"
   ]
  },
  {
@@ -7749,7 +9207,14 @@
  {
   "key": "Type",
   "files": [
-   "inspector.js"
+   "inspector.js",
+   "references.js"
+  ]
+ },
+ {
+  "key": "Type [@{key}] in a text to cite it",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -7805,7 +9270,8 @@
  {
   "key": "Ungroup",
   "files": [
-   "commands.js"
+   "commands.js",
+   "ops.rs"
   ]
  },
  {
@@ -7839,10 +9305,22 @@
   ]
  },
  {
+  "key": "Unknown provider",
+  "files": [
+   "lib.rs"
+  ]
+ },
+ {
   "key": "Unlock",
   "files": [
    "canvas.js",
    "panels.js"
+  ]
+ },
+ {
+  "key": "Unnamed version",
+  "files": [
+   "versions.js"
   ]
  },
  {
@@ -7964,6 +9442,12 @@
   ]
  },
  {
+  "key": "Uses the background of the slide’s layout or master, else of the “{theme}” theme.",
+  "files": [
+   "inspector.js"
+  ]
+ },
+ {
   "key": "Uses the background of the “{theme}” theme.",
   "files": [
    "inspector.js"
@@ -7989,9 +9473,58 @@
   ]
  },
  {
+  "key": "Version History",
+  "files": [
+   "inspector.js",
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Version History…",
+  "files": [
+   "commands.js"
+  ]
+ },
+ {
+  "key": "Version kept. It is written to the file when you save the presentation.",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Version kept. Save the presentation to write it to the file.",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "Version name",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
+  "key": "version not found",
+  "files": [
+   "versions.rs"
+  ]
+ },
+ {
+  "key": "Version {n}",
+  "files": [
+   "versions.js"
+  ]
+ },
+ {
   "key": "Version {version} · {platform}",
   "files": [
    "dialogs.js"
+  ]
+ },
+ {
+  "key": "Versions are kept inside the presentation file, with the media they use, and are written when you save. Whoever gets the file gets its history: delete it here before sharing if it should stay with you.",
+  "files": [
+   "versions.js"
   ]
  },
  {
@@ -8079,6 +9612,12 @@
   ]
  },
  {
+  "key": "Volume",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "W",
   "files": [
    "inspector.js",
@@ -8089,6 +9628,12 @@
   "key": "Wait for the image to load before cropping.",
   "files": [
    "crop.js"
+  ]
+ },
+ {
+  "key": "Web address",
+  "files": [
+   "references.js"
   ]
  },
  {
@@ -8118,6 +9663,12 @@
   ]
  },
  {
+  "key": "What you put on the master shows on every slide whose layout follows it: a logo, a footer, a background.",
+  "files": [
+   "masters.js"
+  ]
+ },
+ {
   "key": "What’s inside",
   "files": [
    "layouts.rs"
@@ -8127,6 +9678,12 @@
   "key": "What’s new",
   "files": [
    "updates.js"
+  ]
+ },
+ {
+  "key": "Whole slide",
+  "files": [
+   "comments.js"
   ]
  },
  {
@@ -8184,6 +9741,12 @@
   ]
  },
  {
+  "key": "Works cited",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "World",
   "files": [
    "charts.js",
@@ -8227,6 +9790,12 @@
   ]
  },
  {
+  "key": "Year",
+  "files": [
+   "references.js"
+  ]
+ },
+ {
   "key": "You can change the theme at any time from the Document inspector.",
   "files": [
    "welcome.js"
@@ -8265,8 +9834,16 @@
  {
   "key": "Your name",
   "files": [
+   "comments.js",
+   "dialogs.js",
    "inspector.js",
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "Your name in comments",
+  "files": [
+   "dialogs.js"
   ]
  },
  {
@@ -8369,7 +9946,14 @@
  {
   "key": "{name} copy",
   "files": [
+   "masters.js",
    "themebuilder.js"
+  ]
+ },
+ {
+  "key": "{name} — pick something to insert into Cadenza",
+  "files": [
+   "lib.rs"
   ]
  },
  {
@@ -8377,6 +9961,13 @@
   "files": [
    "actions.js"
   ]
+ },
+ {
+  "key": "{n} cited",
+  "files": [
+   "references.js"
+  ],
+  "one": "{n} cited"
  },
  {
   "key": "{n} objects selected",
@@ -8392,10 +9983,46 @@
   ]
  },
  {
+  "key": "{n} open",
+  "files": [
+   "comments.js"
+  ],
+  "one": "{n} open"
+ },
+ {
+  "key": "{n} open comments",
+  "files": [
+   "navigator.js"
+  ],
+  "one": "{n} open comment"
+ },
+ {
+  "key": "{n} open comments will also be deleted.",
+  "files": [
+   "actions.js",
+   "masters.js"
+  ],
+  "one": "{n} open comment will also be deleted."
+ },
+ {
   "key": "{n} px/s",
   "files": [
    "teleprompter.js"
   ]
+ },
+ {
+  "key": "{n} references",
+  "files": [
+   "references.js"
+  ],
+  "one": "{n} reference"
+ },
+ {
+  "key": "{n} references imported",
+  "files": [
+   "references.js"
+  ],
+  "one": "{n} reference imported"
  },
  {
   "key": "{n} rows",
@@ -8412,6 +10039,13 @@
   "one": "{n} row repeats the group and label of an earlier row. Only the first value is charted."
  },
  {
+  "key": "{n} saved versions of this file could not be read and are no longer in its history.",
+  "files": [
+   "store.js"
+  ],
+  "one": "{n} saved version of this file could not be read and is no longer in its history."
+ },
+ {
   "key": "{n} series",
   "files": [
    "datachart.js"
@@ -8419,12 +10053,48 @@
   "one": "{n} series"
  },
  {
+  "key": "{n} slide objects were made from this placeholder. They stay on their slides, no longer tied to the layout; empty ones are removed.",
+  "files": [
+   "masters.js"
+  ],
+  "one": "{n} slide object was made from this placeholder. It stays on its slide, no longer tied to the layout; empty ones are removed."
+ },
+ {
   "key": "{n} slides",
   "files": [
    "inspector.js",
+   "versions.js",
    "welcome.js"
   ],
   "one": "{n} slide"
+ },
+ {
+  "key": "{n} slides show it",
+  "files": [
+   "navigator.js"
+  ],
+  "one": "{n} slide shows it"
+ },
+ {
+  "key": "{n} slides show it.",
+  "files": [
+   "masters.js"
+  ],
+  "one": "{n} slide shows it."
+ },
+ {
+  "key": "{n} slides use this layout. Give them another layout first.",
+  "files": [
+   "masters.js"
+  ],
+  "one": "{n} slide uses this layout. Give it another layout first."
+ },
+ {
+  "key": "{n} versions kept in this presentation.",
+  "files": [
+   "inspector.js"
+  ],
+  "one": "{n} version kept in this presentation."
  },
  {
   "key": "{service} key saved",

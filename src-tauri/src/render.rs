@@ -28,16 +28,29 @@ pub enum Mode {
     Export,
 }
 
-/// Rendering context: the mode plus a way to turn asset names into URLs.
+/// Rendering context: the mode plus a way to turn asset names into URLs. A
+/// context renders one deck.
 pub struct Ctx<'a> {
     pub mode: Mode,
     pub asset_url: &'a dyn Fn(&str) -> String,
     /// In-app presentations: the local server that wraps YouTube players
     /// (see `embed`); exports embed YouTube directly.
     pub youtube_host: Option<&'a str>,
+    /// What is worked out once for the deck and used by every slide.
+    pub cache: Cache,
+}
+
+#[derive(Default)]
+pub struct Cache {
+    cites: std::cell::OnceCell<crate::citations::CiteIndex>,
 }
 
 impl Ctx<'_> {
+    /// The numbers and labels of the deck's citations.
+    pub fn cites(&self, deck: &Deck) -> &crate::citations::CiteIndex {
+        self.cache.cites.get_or_init(|| crate::citations::CiteIndex::build(deck))
+    }
+
     fn url(&self, src: &str) -> String {
         if src.is_empty() || is_remote(src) {
             src.to_string()
@@ -67,24 +80,30 @@ pub struct SlideRender {
 
 /// Renders a slide for the editor canvas / thumbnails.
 pub fn slide_for_editor(deck: &Deck, slide: &Slide, ctx: &Ctx) -> SlideRender {
+    let inherited = crate::masters::inherited(deck, slide);
     let mut html = String::with_capacity(2048);
-    html.push_str(&editor_background(slide, ctx));
+    html.push_str(&editor_background(inherited.background, ctx));
+    // What the layout and the master share lies beneath the slide's own
+    // objects, and is edited where it belongs.
+    for el in inherited.shared {
+        html.push_str(&element_as(deck, el, ctx, true));
+    }
     for el in &slide.elements {
         html.push_str(&element(deck, el, ctx));
     }
     SlideRender {
         html,
-        classes: background_class(slide).to_string(),
+        classes: background_class(inherited.background).to_string(),
     }
 }
 
 /// reveal.js marks slides with a solid background color as dark or light so
 /// themes can adapt text colors; the editor mirrors that.
-pub fn background_class(slide: &Slide) -> &'static str {
-    if slide.background.kind != "color" {
+pub fn background_class(background: &Background) -> &'static str {
+    if background.kind != "color" {
         return "";
     }
-    match parse_color(&slide.background.color) {
+    match parse_color(&background.color) {
         Some(c) if c.a > 0.0 => {
             if brightness(c) < 128.0 {
                 "has-dark-background"
@@ -106,8 +125,7 @@ fn gradient_css(g: &Gradient) -> String {
     }
 }
 
-fn editor_background(slide: &Slide, ctx: &Ctx) -> String {
-    let bg = &slide.background;
+fn editor_background(bg: &Background, ctx: &Ctx) -> String {
     match bg.kind.as_str() {
         "color" if !css_value(&bg.color).is_empty() => {
             format!(r#"<div class="cz-bg" style="background:{}"></div>"#, esc(css_value(&bg.color)))
@@ -131,8 +149,9 @@ fn editor_background(slide: &Slide, ctx: &Ctx) -> String {
 }
 
 /// Attributes of the `<section>` element of a slide in show mode.
-/// `leads_magic`: the next slide has Magic Move.
-fn section_attrs(slide: &Slide, leads_magic: bool, ctx: &Ctx) -> String {
+/// `leads_magic`: the next slide has Magic Move. `bg` is the background the
+/// slide shows: its own, or its layout's.
+fn section_attrs(slide: &Slide, bg: &Background, leads_magic: bool, ctx: &Ctx) -> String {
     let mut a = format!(r#" id="{}""#, esc(&slide.id));
     if !slide.transition.is_empty() {
         let _ = write!(a, r#" data-transition="{}""#, esc(&slide.transition));
@@ -153,7 +172,6 @@ fn section_attrs(slide: &Slide, leads_magic: bool, ctx: &Ctx) -> String {
     if slide.auto_slide > 0.0 {
         let _ = write!(a, r#" data-autoslide="{}""#, (slide.auto_slide * 1000.0).round() as i64);
     }
-    let bg = &slide.background;
     match bg.kind.as_str() {
         "color" if !css_value(&bg.color).is_empty() => {
             let _ = write!(a, r#" data-background-color="{}""#, esc(css_value(&bg.color)));
@@ -194,9 +212,13 @@ fn section_attrs(slide: &Slide, leads_magic: bool, ctx: &Ctx) -> String {
 /// One `<section>` for a slide (show mode), including speaker notes.
 /// `leads_magic`: the next slide has Magic Move.
 pub fn section(deck: &Deck, slide: &Slide, leads_magic: bool, ctx: &Ctx) -> String {
+    let inherited = crate::masters::inherited(deck, slide);
     let mut s = String::with_capacity(2048);
-    let _ = write!(s, "<section{}>", section_attrs(slide, leads_magic, ctx));
+    let _ = write!(s, "<section{}>", section_attrs(slide, inherited.background, leads_magic, ctx));
     let _ = write!(s, r#"<div class="cz-slide" style="width:{}px;height:{}px">"#, deck.width, deck.height);
+    for el in inherited.shared {
+        s.push_str(&element_as(deck, el, ctx, true));
+    }
     for el in &slide.elements {
         s.push_str(&element(deck, el, ctx));
     }
@@ -322,20 +344,27 @@ fn box_css(style: &BoxStyle, with_fill: bool) -> String {
 
 /// Renders one element (wrapper + content).
 pub fn element(deck: &Deck, el: &Element, ctx: &Ctx) -> String {
+    element_as(deck, el, ctx, false)
+}
+
+/// `shared`: the element belongs to the slide's layout or master. It is
+/// shown as it is: the editor does not select it there, and it has no
+/// builds (a layout is no part of a slide's sequence).
+fn element_as(deck: &Deck, el: &Element, ctx: &Ctx, shared: bool) -> String {
     let mut logical = el.clone();
     logical.w /= el.content_scale;
     logical.h /= el.content_scale;
     let physical = el;
     let el = &logical;
     let inner = match &el.content {
-        Content::Text(t) => text_element(&t.text, &el.style, ctx),
-        Content::Shape(s) => shape_element(s, el),
+        Content::Text(t) => text_element(deck, t, &el.style, ctx),
+        Content::Shape(s) => shape_element(deck, s, el, ctx),
         Content::Image(i) => image_element(i, el, ctx),
         Content::Video(v) => video_element(v, el, ctx),
         Content::Code(c) => code_element(c, el, deck),
         Content::Math(m) => math_element(m, el),
         Content::Embed(e) => embed_element(e, el, ctx),
-        Content::Table(t) => table_element(t, el),
+        Content::Table(t) => table_element(deck, t, el, ctx),
         Content::Chart(c) => chart_element(c, el, ctx),
         Content::Diagram(d) => diagram_element(d, el, deck, ctx),
         Content::Camera(c) => camera_element(c, el, ctx),
@@ -368,9 +397,15 @@ pub fn element(deck: &Deck, el: &Element, ctx: &Ctx) -> String {
         let _ = write!(style, "opacity:{};", num(el.opacity.clamp(0.0, 1.0)));
     }
     let mut out = String::with_capacity(inner.len() + 256);
-    let _ = write!(out, r#"<div class="cz-el cz-{}{}""#, el.kind(), if auto { " cz-auto" } else { "" });
+    let _ = write!(
+        out,
+        r#"<div class="cz-el cz-{}{}{}""#,
+        el.kind(),
+        if auto { " cz-auto" } else { "" },
+        if shared && ctx.editor() { " cz-shared" } else { "" }
+    );
     if ctx.editor() {
-        let _ = write!(out, r#" data-cz-id="{}""#, esc(&el.id));
+        let _ = write!(out, r#" data-cz-{}="{}""#, if shared { "shared" } else { "id" }, esc(&el.id));
     } else {
         let _ = write!(out, r#" data-id="{}""#, esc(&el.link));
     }
@@ -378,7 +413,8 @@ pub fn element(deck: &Deck, el: &Element, ctx: &Ctx) -> String {
 
     // A motion path moves the whole element (outside its rotation) when its
     // step comes: CSS offset-path, driven by the fragment's `visible` class.
-    let path = !ctx.editor() && el.build.has_path();
+    let builds = !ctx.editor() && !shared;
+    let path = builds && el.build.has_path();
     if path {
         let secs = if el.build.path_duration > 0.0 {
             el.build.path_duration.clamp(0.1, 60.0)
@@ -403,7 +439,7 @@ pub fn element(deck: &Deck, el: &Element, ctx: &Ctx) -> String {
 
     let mut closers = 0;
     if !ctx.editor() {
-        if !el.build.out_effect.is_empty() {
+        if builds && !el.build.out_effect.is_empty() {
             let _ = write!(
                 out,
                 r#"<div class="cz-frag fragment {}"{}>"#,
@@ -412,7 +448,7 @@ pub fn element(deck: &Deck, el: &Element, ctx: &Ctx) -> String {
             );
             closers += 1;
         }
-        if !el.build.effect.is_empty() {
+        if builds && !el.build.effect.is_empty() {
             let _ = write!(
                 out,
                 r#"<div class="cz-frag fragment {}"{}>"#,
@@ -557,8 +593,19 @@ fn role_class(role: &str) -> &'static str {
     }
 }
 
+/// Rich text as it is shown: clean, with its citations and its math. The
+/// stored text keeps the source of both.
+fn inline(deck: &Deck, ctx: &Ctx, html: &str) -> String {
+    let clean = crate::sanitize::rich_text_cached(html);
+    if deck.bibliography.entries.is_empty() {
+        return wrap_math(&clean).into_owned();
+    }
+    let cited = ctx.cites(deck).wrap(&deck.bibliography, &clean);
+    wrap_math(&cited).into_owned()
+}
+
 /// The text body shared by text boxes and shapes.
-fn rich_text_body(text: &RichText, ctx: &Ctx, extra_class: &str) -> Option<String> {
+fn rich_text_body(deck: &Deck, text: &RichText, ctx: &Ctx, extra_class: &str) -> Option<String> {
     let empty = text.is_empty();
     if empty && !ctx.editor() {
         return None;
@@ -566,7 +613,7 @@ fn rich_text_body(text: &RichText, ctx: &Ctx, extra_class: &str) -> Option<Strin
     let body = if empty {
         format!(r#"<p class="cz-placeholder">{}</p>"#, esc(&text.placeholder))
     } else {
-        wrap_math(&crate::sanitize::rich_text_cached(&text.html)).into_owned()
+        inline(deck, ctx, &text.html)
     };
     Some(format!(
         // dir="auto": right-to-left text (Arabic, Hebrew…) flows correctly.
@@ -579,11 +626,33 @@ fn rich_text_body(text: &RichText, ctx: &Ctx, extra_class: &str) -> Option<Strin
     ))
 }
 
-fn text_element(text: &RichText, style: &BoxStyle, ctx: &Ctx) -> Option<String> {
-    if text.is_empty() && !ctx.editor() {
+/// The body of a text box that lists references: the list in place of the
+/// text, in the box's own typography.
+fn references_body(deck: &Deck, text: &RichText, list: &crate::citations::ReferenceList, ctx: &Ctx) -> Option<String> {
+    let html = ctx.cites(deck).list_html(&deck.bibliography, list);
+    let empty = html.is_empty();
+    if empty && !ctx.editor() {
         return None;
     }
-    let body = rich_text_body(text, ctx, "")?;
+    Some(format!(
+        r#"<div class="cz-text {} cz-reference-list{}" dir="auto" style="{}">{}</div>"#,
+        role_class(&text.style.role),
+        if empty { " cz-empty" } else { "" },
+        esc(&text_css(&text.style)),
+        if empty {
+            r#"<p class="cz-placeholder">The works you cite appear here</p>"#.to_string()
+        } else {
+            html
+        }
+    ))
+}
+
+fn text_element(deck: &Deck, content: &TextContent, style: &BoxStyle, ctx: &Ctx) -> Option<String> {
+    let text = &content.text;
+    let body = match &content.references {
+        Some(list) => references_body(deck, text, list, ctx)?,
+        None => rich_text_body(deck, text, ctx, "")?,
+    };
     Some(format!(
         r#"<div class="cz-box cz-text-box {}" style="{}">{}</div>"#,
         valign_class(&text.style.valign),
@@ -592,7 +661,7 @@ fn text_element(text: &RichText, style: &BoxStyle, ctx: &Ctx) -> Option<String> 
     ))
 }
 
-fn shape_element(s: &ShapeContent, el: &Element) -> Option<String> {
+fn shape_element(deck: &Deck, s: &ShapeContent, el: &Element, ctx: &Ctx) -> Option<String> {
     let svg = shape_svg(&s.shape, el.w, el.h, &el.style, &s.start_cap, &s.end_cap);
     let filter = shadow_css(&el.style.shadow, &el.style.shadow_color)
         .map(|_| {
@@ -624,7 +693,7 @@ fn shape_element(s: &ShapeContent, el: &Element) -> Option<String> {
                 r#"<div class="cz-text {}" dir="auto" style="{}">{}</div>"#,
                 role_class(&s.text.style.role),
                 esc(&text_css(&s.text.style)),
-                wrap_math(&crate::sanitize::rich_text_cached(&s.text.html))
+                inline(deck, ctx, &s.text.html)
             )
         };
         let _ = write!(
@@ -941,7 +1010,7 @@ fn embed_element(e: &EmbedContent, el: &Element, ctx: &Ctx) -> Option<String> {
     ))
 }
 
-fn table_element(t: &TableContent, el: &Element) -> Option<String> {
+fn table_element(deck: &Deck, t: &TableContent, el: &Element, ctx: &Ctx) -> Option<String> {
     let mut vars = format!(
         "font-size:{}px;--cz-grid:{};--cz-head-bg:{};--cz-head-fg:{};--cz-stripe:{};text-align:{};",
         num(t.font_size.clamp(4.0, 200.0)),
@@ -971,8 +1040,7 @@ fn table_element(t: &TableContent, el: &Element) -> Option<String> {
     for (r, row) in t.rows.iter().enumerate() {
         html.push_str("<tr>");
         for c in 0..cols {
-            let clean = crate::sanitize::rich_text_cached(row.get(c).map(String::as_str).unwrap_or(""));
-            let cell = wrap_math(&clean);
+            let cell = inline(deck, ctx, row.get(c).map(String::as_str).unwrap_or(""));
             let tag = if (t.header_row && r == 0) || (t.header_col && c == 0) { "th" } else { "td" };
             let _ = write!(html, r#"<{tag} data-r="{r}" data-c="{c}">{cell}</{tag}>"#);
         }
@@ -1256,6 +1324,7 @@ mod tests {
             mode,
             asset_url: &|n: &str| format!("assets/{n}"),
             youtube_host: None,
+            cache: Default::default(),
         }
     }
 
@@ -1274,6 +1343,7 @@ mod tests {
                 html: "<p>Hello</p>".into(),
                 ..Default::default()
             },
+            references: None,
         }));
         deck.slides[0].elements[0].build.effect = "fade-up".into();
         let r = slide_for_editor(&deck, &deck.slides[0], &ctx(Mode::Editor));
@@ -1355,12 +1425,12 @@ mod tests {
     #[test]
     fn background_classes() {
         let mut s = Slide::default();
-        assert_eq!(background_class(&s), "");
+        assert_eq!(background_class(&s.background), "");
         s.background.kind = "color".into();
         s.background.color = "#ffffff".into();
-        assert_eq!(background_class(&s), "has-light-background");
+        assert_eq!(background_class(&s.background), "has-light-background");
         s.background.color = "#101010".into();
-        assert_eq!(background_class(&s), "has-dark-background");
+        assert_eq!(background_class(&s.background), "has-dark-background");
     }
 
     #[test]
@@ -1513,6 +1583,7 @@ mod tests {
                 html: "<p>Area $\\pi r^2$</p>".into(),
                 ..Default::default()
             },
+            references: None,
         }));
         let html = sections(&deck, &ctx(Mode::Show));
         assert!(html.contains(r#"<span class="cz-math-inline" data-latex="\pi r^2">"#), "{html}");
@@ -1522,6 +1593,7 @@ mod tests {
                 html: "<p>Costs $5 or $10</p>".into(),
                 ..Default::default()
             },
+            references: None,
         }));
         assert!(!needs(&plain).math);
     }

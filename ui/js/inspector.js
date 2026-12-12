@@ -1,8 +1,8 @@
-// The inspector: Format, Animate and Document tabs.
+// The inspector: Format, Animate, Document and Comments tabs.
 
 import { html } from './lib.js';
 import { Icon } from './icons.js';
-import { state, set, apply, useStore, currentSlide, selectedElements, updateSlides, updateDeck, deck, themeInfo, openModal } from './store.js';
+import { state, set, apply, useStore, currentSlide, selectedElements, updateSlides, updateDeck, deck, themeInfo, openModal, isLayout } from './store.js';
 import { Section, Row, Hint, NumberField, Slider, Select, Segmented, Toggle, TextField, ColorField, FontField } from './controls.js';
 import { TextPanel, BoxPanel, ShapePanel, ImagePanel, VideoPanel, CameraPanel, EmbedPanel, CodePanel, TablePanel, ChartPanel, ArrangePanel, LinkPanel, slideTitle } from './panels.js';
 import * as A from './actions.js';
@@ -15,6 +15,10 @@ import { elementName } from './element-label.js';
 import { MathPanel } from './math-panel.js';
 import { DiagramPanel } from './diagram-panel.js';
 import { DataSourcePanel } from './datasource-panel.js';
+import { ReferencesSection, ReferenceListPanel, isReferenceList } from './references.js';
+import { SlideLayoutSection, LayoutPageSection, PlaceholderSection, InheritSection, layoutName } from './masters.js';
+import { CommentsPanel, openComments } from './comments.js';
+import { openVersions, saveVersion, versionName } from './versions.js';
 
 export function Inspector() {
   const st = useStore();
@@ -23,20 +27,28 @@ export function Inspector() {
     { id: 'format', label: t('Format'), icon: 'paintbrush' },
     { id: 'animate', label: t('Animate'), icon: 'sparkles' },
     { id: 'document', label: t('Document'), icon: 'file-text' },
+    // Icon only: three labels fill the row.
+    { id: 'comments', label: t('Comments'), icon: 'message-square', badge: openComments().length, compact: true },
   ];
   const tab = st.tab;
   return html`<aside class="inspector">
     <div class="tabs">
       ${tabs.map(
-        (tabDef) => html`<button type="button" class=${cls('tab', tab === tabDef.id && 'active')} title=${tabDef.label} onClick=${() => set({ tab: tabDef.id })}>
-          <${Icon} name=${tabDef.icon} size=${15} /><span class="tab-label">${tabDef.label}</span>
+        (tabDef) => html`<button type="button" class=${cls('tab', tab === tabDef.id && 'active', tabDef.compact && 'compact')} title=${tabDef.label} aria-label=${tabDef.label} onClick=${() => set({ tab: tabDef.id })}>
+          <${Icon} name=${tabDef.icon} size=${15} />${!tabDef.compact && html`<span class="tab-label">${tabDef.label}</span>`}
+          ${tabDef.badge > 0 && html`<span class="tab-badge">${tabDef.badge}</span>`}
         </button>`,
       )}
     </div>
     <div class="inspector-body" key=${tab + ':' + st.slideId}>
       ${tab === 'format' && (els.length ? html`<${ElementFormat} els=${els} />` : html`<${SlideFormat} />`)}
-      ${tab === 'animate' && html`<${AnimatePanel} els=${els} />`}
+      ${tab === 'animate' &&
+      (st.layoutMode
+        ? html`<div class="insp-title"><span>${t('Animate')}</span></div>
+            <div class="comments"><p class="ihint">${t('Animations and transitions are set on slides. A layout gives its slides their objects, where they are and how they look.')}</p></div>`
+        : html`<${AnimatePanel} els=${els} />`)}
       ${tab === 'document' && html`<${DocumentPanel} />`}
+      ${tab === 'comments' && html`<${CommentsPanel} />`}
     </div>
   </aside>`;
 }
@@ -50,11 +62,16 @@ function ElementFormat({ els }) {
   const k = kinds.length === 1 ? kinds[0] : null;
   const head = els.length > 1 ? tn('{n} object selected', '{n} objects selected', els.length) : elementName(els[0]);
   const single = els.length === 1;
+  const page = currentSlide();
+  const onLayout = isLayout(page?.id);
+  const refList = k === 'text' && els.every(isReferenceList);
   return html`
     <div class="insp-title">
       <span>${head}</span>
       ${els.some((e) => e.locked) && html`<span class="pill"><${Icon} name="lock" size=${11} /> ${t('Locked')}</span>`}
     </div>
+    ${onLayout ? html`<${PlaceholderSection} els=${els} layout=${page} />` : html`<${InheritSection} els=${els} slide=${page} />`}
+    ${refList && html`<${ReferenceListPanel} els=${els} />`}
     ${k === 'text' && html`<${TextPanel} els=${els} /><${BoxPanel} els=${els} />`}
     ${k === 'shape' &&
     html`<${ShapePanel} els=${els} />${els.every((e) => e.content.shape !== 'line') && html`<${TextPanel} els=${els} title=${t('Text in shape')} />`}`}
@@ -92,11 +109,18 @@ function SlideFormat() {
   const bg = slide.background;
   const setBg = (patch, key, live) => updateSlides(ids, { background: patch }, live ? `bg-${key}:${ids}` : null);
   const many = ids.length > 1;
+  const onLayout = isLayout(slide.id);
   return html`
-    <div class="insp-title"><span>${many ? tn('{n} slide', '{n} slides', ids.length) : t('Slide {n}', { n: state.doc.deck.slides.indexOf(slide) + 1 })}</span><span class="muted">${slideTitle(slide)}</span></div>
+    <div class="insp-title">
+      ${onLayout
+        ? html`<span>${slide.id === 'master' ? t('Master') : t('Layout')}</span><span class="muted">${layoutName(slide)}</span>`
+        : html`<span>${many ? tn('{n} slide', '{n} slides', ids.length) : t('Slide {n}', { n: state.doc.deck.slides.indexOf(slide) + 1 })}</span><span class="muted">${slideTitle(slide)}</span>`}
+    </div>
+    ${onLayout ? html`<${LayoutPageSection} layout=${slide} />` : html`<${SlideLayoutSection} slide=${slide} ids=${ids} />`}
     <${Section} title=${t('Background')} id="bg">
       <${Segmented} full value=${bg.kind} options=${translateOptions(BG_KINDS)} onChange=${(v) => setBg({ kind: v }, 'kind')} />
-      ${bg.kind === 'theme' && html`<${Hint}>${t('Uses the background of the “{theme}” theme.', { theme: themeInfo(deck().theme)?.name })}</${Hint}>`}
+      ${bg.kind === 'theme' &&
+      html`<${Hint}>${!onLayout && deck().layouts?.length ? t('Uses the background of the slide’s layout or master, else of the “{theme}” theme.', { theme: themeInfo(deck().theme)?.name }) : t('Uses the background of the “{theme}” theme.', { theme: themeInfo(deck().theme)?.name })}</${Hint}>`}
       ${bg.kind === 'color' && html`<${Row} label=${t('Color')}><${ColorField} value=${bg.color} allowNone=${false} onChange=${(v, live) => setBg({ color: v }, 'color', live)} /><//>`}
       ${bg.kind === 'gradient' &&
       html`
@@ -158,7 +182,8 @@ function SlideFormat() {
         <${Row}><${Toggle} value=${bg.videoMuted} label=${t('Muted')} onChange=${(v) => setBg({ videoMuted: v }, 'vm')} /><//>
         <${Row} label=${t('Opacity')}><${Slider} value=${Math.round(bg.opacity * 100)} min=${0} max=${100} unit="%" onChange=${(v, live) => setBg({ opacity: v / 100 }, 'op', live)} /><//>
       `}
-      <div class="row-inline">
+      ${!onLayout &&
+      html`<div class="row-inline">
         <${Button}
           size="sm"
           label=${t('Apply to All Slides')}
@@ -168,9 +193,10 @@ function SlideFormat() {
               { background: bg },
             )}
         />
-      </div>
+      </div>`}
     <//>
-    <${Section} title=${t('Slide')} id="slide">
+    ${!onLayout &&
+    html`<${Section} title=${t('Slide')} id="slide">
       <${Row}><${Toggle} value=${slide.hidden} label=${t('Skip during presentation')} onChange=${(v) => updateSlides(ids, { hidden: v })} /><//>
       <${Row}>
         <${Toggle}
@@ -181,7 +207,7 @@ function SlideFormat() {
         />
       <//>
       <${Hint}>${t('Sub-slides form a vertical stack: navigate down with ↓ during the show. Press Tab in the slide list to nest.')}</${Hint}>
-    <//>
+    <//>`}
     <${Section} title=${t('Insert')} id="insert-quick">
       <div class="quick-insert">
         ${[
@@ -243,6 +269,16 @@ function DocumentPanel() {
       <${Row} label=${t('Title')} stack><${TextField} value=${d.title} onChange=${(v) => updateDeck({ title: v })} /><//>
       <${Row} label=${t('Author')} stack><${TextField} value=${d.author} placeholder=${t('Your name')} onChange=${(v) => updateDeck({ author: v })} /><//>
       ${d.importIssues?.length > 0 && html`<${Button} size="sm" label=${t('PowerPoint import details')} onClick=${() => openModal('pptxImportReport', { issues: d.importIssues })} />`}
+    <//>
+    <${ReferencesSection} />
+    <${Section} title=${t('Version History')} id="doc-versions">
+      <div class="row-inline">
+        <${Button} size="sm" icon="star" label=${t('Save Version…')} onClick=${saveVersion} />
+        <${Button} size="sm" icon="history" label=${t('History…')} onClick=${openVersions} />
+      </div>
+      <${Hint}>${state.doc.versions?.length
+        ? `${tn('{n} version kept in this presentation.', '{n} versions kept in this presentation.', state.doc.versions.length)} ${t('Latest: {name}', { name: versionName(state.doc.versions[0]) })}`
+        : t('Keep a named copy of the presentation as it is now, to look at later or go back to.')}</${Hint}>
     <//>
     <${Section} title=${t('Theme')} id="doc-theme">
       <div class="row-inline">

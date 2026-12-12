@@ -79,6 +79,23 @@
   background: rgba(0, 0, 0, 0.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M8 5.1v13.8a1 1 0 0 0 1.5.9l11-6.9a1 1 0 0 0 0-1.7l-11-6.9A1 1 0 0 0 8 5.1z'/%3E%3C/svg%3E") 56% 50% / 34px no-repeat;
 }
 
+/* Objects a slide shows from its layout or master: drawn here, edited there. */
+.cz-editor-reveal .cz-shared {
+  pointer-events: none;
+}
+
+/* A layout's picture shows what its placeholders ask for. */
+.preview-frame.layout-live .cz-placeholder,
+.preview-frame.layout-live .cz-placeholder-media span:not(.cz-ph-icon) {
+  visibility: visible;
+}
+
+/* A citation of a work the presentation has no reference for. */
+.cz-editor-reveal .cz-cite-missing {
+  text-decoration: underline wavy #e5484d;
+  text-decoration-skip-ink: none;
+}
+
 /* Thumbnails are static pictures. */
 .preview-frame .cz-editor-reveal,
 .preview-frame .cz-editor-reveal * {

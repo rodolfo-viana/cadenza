@@ -30,11 +30,21 @@ See **[live demo](https://rodolfo-viana.github.io/cadenza/attention-is-all-you-n
 - Rulers, draggable guides, smart guides and a snapping grid.
 - [Find and replace, format painter, visual image cropping and persistent object groups](docs/editing-tools.md)
   in version 0.3.6, with Undo/Redo and saved-file support.
+- References and citations: a reference list per presentation, imported from BibTeX, pasted or
+  typed in a form. Cite in any text with `[@key]` or the citation picker (Ctrl+Shift+K):
+  `[@silva2024; @costa2023, p. 12]` cites several works and a page, and `@silva2024` in a sentence
+  names the author. Citations are numbered in order of citation or shown as author–year, and
+  the reference list you insert is written by Cadenza from them.
+- Review comments and version history: comments on slides and
+  objects that no audience sees, and named versions kept inside the presentation file to preview
+  and restore.
 - Undo/redo for everything, a command palette (Ctrl+K) and keyboard shortcuts for all
   common actions.
 
 **Design**
 - 22 themes: 8 made for Cadenza plus the classic reveal.js themes.
+- An editable master and layouts: a logo, footer or background
+  set once shows on every slide, and placeholders keep titles and text in the same place.
 - A Theme Builder to make your own and share it as a `.cadenza-theme` file (fonts included) or export
   it as reveal.js CSS. Customize paragraph alignment, line spacing, space before/after and indents,
   plus bullet and numbering styles, spacing, color and size independently at nine list levels.
@@ -108,8 +118,8 @@ inside presentations.
 
 ## Files
 
-- **`.cadenza`**: a presentation, stored as a zip archive with `deck.json` and the media and fonts it
-  uses.
+- **`.cadenza`**: a presentation, stored as a zip archive with `deck.json`, the media and fonts it
+  uses and the versions you saved of it.
 - **`.cadenza-theme`**: a theme from the Theme Builder (JSON, with its fonts embedded).
 
 ## Building from source

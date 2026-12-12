@@ -1,6 +1,6 @@
 // One target-bound draft shared by the visual and LaTeX equation controls.
 // Rust and the existing operation queue remain the document/history owners.
-import { state, apply, trackEdit, registerFlush } from './store.js';
+import { state, apply, trackEdit, registerFlush, pageById } from './store.js';
 import { t } from './i18n.js';
 
 // Retain an unsaved draft when selection changes. Reopening the same equation
@@ -11,7 +11,7 @@ export function createMathEditor(target, onChange) {
   const key = JSON.stringify([target.docId, target.slide, target.id]);
   if (sessions.has(key)) return sessions.get(key).connect(onChange);
   const read = () => state.doc?.docId === target.docId
-    ? state.doc.deck.slides.find((s) => s.id === target.slide)?.elements.find((e) => e.id === target.id)?.content
+    ? pageById(target.slide)?.elements.find((e) => e.id === target.id)?.content
     : null;
   let saved = read()?.latex || '', draft = saved;
   let latest = 0, active = 0;

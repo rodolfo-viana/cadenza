@@ -18,11 +18,14 @@ import {
   select,
   updateDeck,
   updateSettings,
+  pageById,
 } from './store.js';
 import { Ruler, RULER } from './rulers.js';
 import * as A from './actions.js';
 import { item } from './commands.js';
 import { beginTextEdit, endTextEdit, editingNode, beginTableEdit, endTableEdit, tableNode, isEditing, isEditingTable } from './textedit.js';
+import { CommentPins } from './comments.js';
+import { LayoutBanner, resetToLayout } from './masters.js';
 import { bounds, unionBounds, intersects, rotate, clamp, cls } from './util.js';
 import { expandGroups, selectedGroup, transformMember } from './groups.js';
 import { t, language } from './i18n.js';
@@ -678,7 +681,9 @@ export function Canvas() {
     if (!el) return;
     const k = el.content.kind;
     const point = { x: e.clientX, y: e.clientY };
-    if (k === 'text' || (k === 'shape' && el.content.shape !== 'line')) beginTextEdit(viewRef.current, el, point);
+    // A reference list is written by Cadenza from the references.
+    if (el.content.references) import('./references.js').then((m) => m.openReferences());
+    else if (k === 'text' || (k === 'shape' && el.content.shape !== 'line')) beginTextEdit(viewRef.current, el, point);
     else if (k === 'table') beginTableEdit(viewRef.current, el, point);
     else if (k === 'image') { if (el.content.src) import('./crop.js').then((m) => m.openCrop(el)); else A.replaceImage(el); }
     else if (k === 'video' && !el.content.src) A.replaceVideo(el);
@@ -920,9 +925,11 @@ export function Canvas() {
         ${guides?.x != null && html`<div class="guide v" style=${{ left: guides.x * scale + 'px', top: -frameY + 'px', height: stageH + 'px' }} />`}
         ${guides?.y != null && html`<div class="guide h" style=${{ top: guides.y * scale + 'px', left: -frameX + 'px', width: stageW + 'px' }} />`}
         ${motionPathOverlay()}
+        ${!live && html`<${CommentPins} slide=${slide} scale=${scale} geom=${geom} width=${W} />`}
         ${marquee && html`<div class="marquee" style=${box2screen(marquee)} />`}
         ${tip && html`<div class="geo-tip" style=${{ left: tip.x * scale + 'px', top: tip.y * scale + 'px' }}>${tip.text}</div>`}
       </div>
+      ${st.layoutMode && html`<div class="layout-flag" style=${{ left: frameX + 'px', top: frameY - 36 + 'px', width: W * scale + 'px' }}><${LayoutBanner} layout=${slide} /></div>`}
       ${slide.hidden && html`<div class="slide-flag" style=${{ left: frameX + 'px', top: frameY - 28 + 'px' }}><${Icon} name="eye-off" size=${13} /> ${t('Skipped during the presentation')}</div>`}
     </div>
   </div>
@@ -982,16 +989,20 @@ export function cancelPath() {
 // ---------------------------------------------------------------------------
 
 function elementMenu() {
-  const els = state.doc.deck.slides.find((s) => s.id === state.slideId)?.elements.filter((e) => state.selection.includes(e.id)) || [];
+  const els = pageById(state.slideId)?.elements.filter((e) => state.selection.includes(e.id)) || [];
   const one = els.length === 1 ? els[0] : null;
   const k = one?.content.kind;
   const locked = els.length && els.every((e) => e.locked);
+  const refList = !!one?.content.references;
+  const changed = state.layoutMode ? [] : els.filter((e) => e.inherit && (e.inherit.ownGeometry || e.inherit.ownStyle));
   return [
-    one && (k === 'text' || (k === 'shape' && one.content.shape !== 'line')) && {
+    refList && { label: t('References…'), icon: 'library', run: () => import('./references.js').then((m) => m.openReferences()) },
+    one && !refList && (k === 'text' || (k === 'shape' && one.content.shape !== 'line')) && {
       label: t('Edit Text'),
       icon: 'text-cursor-input',
       run: () => beginTextEdit(canvasApi.view, one, null, { selectAll: true }),
     },
+    one && !refList && (k === 'text' || (k === 'shape' && one.content.shape !== 'line')) && item('insert.citation'),
     one && k === 'table' && { label: t('Edit Cells'), icon: 'table', run: () => beginTableEdit(canvasApi.view, one) },
     one && k === 'image' && { label: one.content.src ? t('Replace Image…') : t('Choose Image…'), icon: 'image-up', run: () => A.replaceImage(one) },
     one && k === 'image' && { label: t('Find Photo Online…'), icon: 'images', run: () => import('./media.js').then((m) => m.openMediaLibrary('photos', one.id)) },
@@ -1030,7 +1041,9 @@ function elementMenu() {
       ],
     },
     { label: locked ? t('Unlock') : t('Lock'), icon: locked ? 'lock-open' : 'lock', keys: 'Mod+L', run: A.toggleLock },
+    changed.length > 0 && { label: t('Reset to Layout'), icon: 'rotate-ccw', run: () => resetToLayout(state.slideId, changed.map((e) => e.id)) },
     '-',
+    item('comment.add'),
     { label: t('Animate…'), icon: 'sparkles', run: () => set({ tab: 'animate' }) },
   ].filter(Boolean);
 }
@@ -1060,10 +1073,9 @@ function slideMenu() {
     },
     { label: t('Slide Background…'), icon: 'palette', run: () => set({ tab: 'format', selection: [] }) },
     { label: t('Transition…'), icon: 'sparkles', run: () => set({ tab: 'animate', selection: [] }) },
-    '-',
-    item('slide.new'),
-    item('slide.duplicate'),
-    item('slide.skip'),
+    item('comment.add'),
+    state.layoutMode ? item('layout.done') : item('layout.edit'),
+    ...(state.layoutMode ? [] : ['-', item('slide.new'), item('slide.duplicate'), item('slide.skip')]),
   ];
 }
 

@@ -45,9 +45,7 @@ export async function openCrop(el = S.selectedElements()[0]) {
     slide = S.state.slideId;
   if (!el || el.locked || el.content.kind !== 'image' || !el.content.src) return;
   if (!(await endAllEditing()) || S.state.doc?.docId !== docId) return;
-  el = S.deck()
-    .slides.find((s) => s.id === slide)
-    ?.elements.find((e) => e.id === el.id);
+  el = S.pageById(slide)?.elements.find((e) => e.id === el.id);
   const { canvasApi } = await import('./canvas.js');
   if (S.state.doc?.docId !== docId || !el) return;
   const img = canvasApi.view?.node(el.id)?.querySelector('img');

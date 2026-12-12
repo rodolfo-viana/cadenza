@@ -66,6 +66,7 @@ jobs:
           tools/test_ui.cjs tools/test_data_source.cjs
           tools/test_diagram_visual.cjs tools/test_diagram_edits.cjs
           tools/test_math_edits.cjs tools/test_print_media.cjs tools/test_pptx_actions.cjs
+          tools/test_authoring.cjs
 
       - name: Browser supervisor tests
         run: python3 tools/test_browser_runner.py
@@ -125,7 +126,7 @@ jobs:
         run: |
           node tools/check_js.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --experimental-vm-modules --test tools/test_ui.cjs tools/test_data_source.cjs tools/test_diagram_visual.cjs tools/test_diagram_edits.cjs tools/test_math_edits.cjs tools/test_print_media.cjs tools/test_pptx_actions.cjs
+          node --experimental-vm-modules --test tools/test_ui.cjs tools/test_data_source.cjs tools/test_diagram_visual.cjs tools/test_diagram_edits.cjs tools/test_math_edits.cjs tools/test_print_media.cjs tools/test_pptx_actions.cjs tools/test_authoring.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Windows browser supervisor tests
@@ -151,7 +152,7 @@ jobs:
       - name: Chrome regression tests
         if: runner.os == 'Linux'
         run: |
-          for page in test_editing.html test_diagrams.html test_math_editor.html test_transition_preview.html test_pptx_capture.html test_present.html; do
+          for page in test_editing.html test_authoring.html test_diagrams.html test_math_editor.html test_transition_preview.html test_pptx_capture.html test_present.html; do
             python3 tools/test_browser.py --browser google-chrome --page "$page" --output-dir "$RUNNER_TEMP/browser-results"
           done
 
@@ -161,7 +162,7 @@ jobs:
           $chrome = @("$env:ProgramFiles/Google/Chrome/Application/chrome.exe", "${env:ProgramFiles(x86)}/Google/Chrome/Application/chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $chrome) { throw 'Google Chrome is not installed on the runner' }
           Write-Output "Chrome $((Get-Item $chrome).VersionInfo.FileVersion)"
-          foreach ($page in @('test_editing.html', 'test_diagrams.html', 'test_math_editor.html', 'test_transition_preview.html', 'test_pptx_capture.html', 'test_present.html')) {
+          foreach ($page in @('test_editing.html', 'test_authoring.html', 'test_diagrams.html', 'test_math_editor.html', 'test_transition_preview.html', 'test_pptx_capture.html', 'test_present.html')) {
             python tools/test_browser.py --browser $chrome --page $page --output-dir "$env:RUNNER_TEMP/browser-results"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

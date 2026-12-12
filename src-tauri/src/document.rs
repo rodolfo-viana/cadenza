@@ -20,6 +20,7 @@ use crate::ops::{self, History, Op, OpOutcome};
 use crate::package;
 use crate::render::{self, Ctx, Mode, SlideRender};
 use crate::util::{encode_url_path, now_ms};
+use crate::versions::{self, VersionInfo};
 
 const RECOVERY_FILE: &str = "recovery.json";
 const RECOVERY_INTERVAL_MS: u64 = 4000;
@@ -40,6 +41,16 @@ pub struct Document {
     last_recovery: u64,
     /// Recovered or imported: unsaved until the first successful save.
     needs_save: bool,
+    /// The version history, newest first. The decks are files of the
+    /// session folder (see `versions`).
+    pub versions: Vec<VersionInfo>,
+    /// The history changed since the file was written.
+    versions_dirty: bool,
+    /// Versions the file listed that could not be read when it was opened;
+    /// none once it is saved again.
+    versions_lost: usize,
+    /// What the deck cites, as of the last rendering.
+    cites: crate::citations::CiteSummary,
 }
 
 /// What the UI receives after every change.
@@ -67,6 +78,18 @@ pub struct DocView {
     pub deck_css: String,
     /// The deck's custom CSS, which the editor keeps to the slides.
     pub custom_css: String,
+    /// Which references the text cites, in what order, and which cited keys
+    /// have no reference.
+    pub cites: crate::citations::CiteSummary,
+    /// The version history, newest first.
+    pub versions: Vec<VersionInfo>,
+    /// Versions the file listed that could not be read when it was opened.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub versions_lost: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -138,6 +161,10 @@ impl Document {
             view_revision: 0,
             last_recovery: 0,
             needs_save: false,
+            versions: Vec::new(),
+            versions_lost: 0,
+            versions_dirty: false,
+            cites: Default::default(),
         })
     }
 
@@ -156,15 +183,18 @@ impl Document {
 
     pub fn open(sessions_root: &Path, path: &Path) -> anyhow::Result<Self> {
         let id = uuid::Uuid::new_v4().to_string();
-        let assets = sessions_root.join(&id).join("assets");
-        let deck = match package::read(path, &assets) {
+        let session = sessions_root.join(&id);
+        let opened = match package::read_with_history(path, &session.join("assets"), Some(&session)) {
             Ok(d) => d,
             Err(e) => {
-                let _ = fs::remove_dir_all(sessions_root.join(&id));
+                let _ = fs::remove_dir_all(&session);
                 return Err(e);
             }
         };
-        Self::with_deck(sessions_root, id, deck, Some(path.to_path_buf()))
+        let mut doc = Self::with_deck(sessions_root, id, opened.deck, Some(path.to_path_buf()))?;
+        doc.versions = opened.history;
+        doc.versions_lost = opened.lost;
+        Ok(doc)
     }
 
     /// Restores a crashed session, reusing its working directory.
@@ -179,6 +209,7 @@ impl Document {
         crate::sanitize::deck(&mut deck);
         let mut doc = Self::with_deck(sessions_root, session_id.to_string(), deck, rec.path.clone())?;
         doc.needs_save = true;
+        doc.versions = versions::load(&dir);
         Ok(doc)
     }
 
@@ -201,7 +232,7 @@ impl Document {
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.needs_save || self.deck != self.saved
+        self.needs_save || self.versions_dirty || self.deck != self.saved
     }
 
     pub fn file_name(&self) -> String {
@@ -218,26 +249,31 @@ impl Document {
         file_url(&self.assets_dir().join(name))
     }
 
-    fn render_all(&self) -> HashMap<String, SlideRender> {
+    /// Every slide and every layout as the editor shows it, and what the
+    /// deck cites.
+    fn render_all(&self) -> (HashMap<String, SlideRender>, crate::citations::CiteSummary) {
         let assets = self.assets_dir();
         let url = move |name: &str| file_url(&assets.join(name));
         let ctx = Ctx {
             mode: Mode::Editor,
             asset_url: &url,
             youtube_host: None,
+            cache: Default::default(),
         };
-        self.deck
-            .slides
-            .iter()
+        let slides = self
+            .deck
+            .pages()
             .map(|s| (s.id.clone(), render::slide_for_editor(&self.deck, s, &ctx)))
-            .collect()
+            .collect();
+        (slides, ctx.cites(&self.deck).summary())
     }
 
     /// Builds the view for the UI. With `full`, every slide is included;
     /// otherwise only slides whose rendering changed since the last view.
     pub fn view(&mut self, full: bool, outcome: Option<OpOutcome>) -> DocView {
         self.view_revision += 1;
-        let all = self.render_all();
+        let (all, cites) = self.render_all();
+        self.cites = cites;
         let slides = if full {
             all.clone()
         } else {
@@ -262,6 +298,9 @@ impl Document {
             redo_label: self.history.redo_label().map(str::to_string),
             outcome,
             theme_href: self.deck.theme_href().unwrap_or(""),
+            cites: self.cites.clone(),
+            versions: self.versions.clone(),
+            versions_lost: self.versions_lost,
             custom_css: render::custom_css(&self.deck),
             deck_css: {
                 let assets = self.assets_dir();
@@ -272,6 +311,7 @@ impl Document {
                         mode: Mode::Editor,
                         asset_url: &url,
                         youtube_host: None,
+                        cache: Default::default(),
                     },
                 )
             },
@@ -293,7 +333,7 @@ impl Document {
     /// redo history kept. Such derived data leaves a saved document saved.
     pub fn apply_untracked(&mut self, op: Op) -> anyhow::Result<OpOutcome> {
         let clean = !self.is_dirty();
-        let out = ops::apply(&mut self.deck, op)?;
+        let out = ops::apply_derived(&mut self.deck, op)?;
         if clean {
             self.saved = self.deck.clone();
         }
@@ -314,10 +354,12 @@ impl Document {
     }
 
     pub fn save(&mut self, path: &Path) -> anyhow::Result<()> {
-        package::write(path, &self.deck, &self.assets_dir())?;
+        package::write_with_history(path, &self.deck, &self.assets_dir(), Some((&self.work_dir, &self.versions)))?;
         self.path = Some(path.to_path_buf());
         self.saved = self.deck.clone();
         self.needs_save = false;
+        self.versions_dirty = false;
+        self.versions_lost = 0;
         self.history.seal();
         let _ = fs::remove_file(self.work_dir.join(RECOVERY_FILE));
         Ok(())
@@ -344,6 +386,55 @@ impl Document {
             .context("Cannot keep a copy of the unsaved changes")?;
         self.last_recovery = now;
         Ok(())
+    }
+
+    // -- version history ----------------------------------------------------
+
+    fn versions_changed(&mut self) {
+        self.versions_dirty = true;
+        let _ = self.maybe_write_recovery(true);
+    }
+
+    /// Keeps the deck as it is now as a named version. It reaches the file
+    /// with the next save.
+    pub fn save_version(&mut self, name: &str) -> anyhow::Result<()> {
+        versions::create(&self.work_dir, &mut self.versions, &self.deck, name, false)?;
+        self.versions_changed();
+        Ok(())
+    }
+
+    pub fn rename_version(&mut self, id: &str, name: &str) -> anyhow::Result<()> {
+        versions::rename(&self.work_dir, &mut self.versions, id, name)?;
+        self.versions_changed();
+        Ok(())
+    }
+
+    /// Deletes versions; with no ids, the whole history.
+    pub fn delete_versions(&mut self, ids: &[String]) -> anyhow::Result<()> {
+        versions::delete(&self.work_dir, &mut self.versions, ids)?;
+        self.versions_changed();
+        Ok(())
+    }
+
+    pub fn version_deck(&self, id: &str) -> anyhow::Result<Deck> {
+        versions::read(&self.work_dir, &self.versions, id)
+    }
+
+    /// Makes a version the current deck. What it replaces is kept as a
+    /// version of its own first, and the restore is one undo step.
+    pub fn restore_version(&mut self, id: &str) -> anyhow::Result<OpOutcome> {
+        let deck = self.version_deck(id)?;
+        let name = self.versions.iter().find(|v| v.id == id).map(|v| v.name.clone()).unwrap_or_default();
+        if versions::create(&self.work_dir, &mut self.versions, &self.deck, &name, true)?.is_some() {
+            self.versions_changed();
+        }
+        self.apply(
+            Op::ReplaceDeck {
+                deck: Box::new(deck),
+                label: Some(ops::RESTORE_VERSION.into()),
+            },
+            None,
+        )
     }
 
     /// Removes the working directory. Called when the document is closed.
