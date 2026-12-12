@@ -17,6 +17,7 @@ References and citations, an editable master with layouts, review comments and a
 
 - The file format version is unchanged: earlier presentations open as before. Cadenza 0.3.7 and earlier open presentations that use these features, but drop the references, layouts, comments and version history when they save them.
 - Translate the new interface to Brazilian and European Portuguese. Other languages show it in English until translated.
+- New app icon, also shown on the welcome screen and in the media browser's bar.
 
 ### Fixes
 

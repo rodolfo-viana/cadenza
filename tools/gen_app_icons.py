@@ -16,6 +16,8 @@ ICONS = ROOT / "src-tauri/icons"
 SOURCE = ICONS / "icon2.png"
 TAURI_ICON = ["npx", "--yes", "@tauri-apps/cli@2.12.1", "icon"]
 BUNDLE_ICONS = ("32x32.png", "128x128.png", "128x128@2x.png", "icon.png", "icon.ico")
+# The interface draws the icon at 72 px at most: it gets the 256 px one, not the artwork.
+UI_ICON = "128x128@2x.png"
 
 
 def main() -> None:
@@ -24,7 +26,7 @@ def main() -> None:
         subprocess.run([*TAURI_ICON, str(SOURCE), "-o", tmp], check=True, stdout=subprocess.DEVNULL)
         for name in BUNDLE_ICONS:
             shutil.copyfile(Path(tmp) / name, ICONS / name)
-    shutil.copyfile(SOURCE, ROOT / "ui/cadenza.png")
+    shutil.copyfile(ICONS / UI_ICON, ROOT / "ui/cadenza.png")
 
 
 if __name__ == "__main__":

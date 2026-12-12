@@ -31,7 +31,8 @@ pub fn bar_script(provider: &str, tr: &dyn Fn(&str) -> String) -> String {
     // JSON string literals: translations may contain quotes.
     let js = |s: &str| serde_json::to_string(&tr(s)).unwrap_or_else(|_| "\"\"".into());
     let (label, hint, cancel_label) = (js(label), js(hint), js("Cancel"));
-    let icon = base64::engine::general_purpose::STANDARD.encode(include_bytes!("../icons/icon2.png"));
+    // The bar draws it small, on every page of the provider: not the artwork.
+    let icon = base64::engine::general_purpose::STANDARD.encode(include_bytes!("../icons/128x128.png"));
     format!(
         r#"(function () {{
   if (window.top !== window) return;
